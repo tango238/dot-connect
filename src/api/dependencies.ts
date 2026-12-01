@@ -38,6 +38,9 @@ export interface AppDependencies {
   // See Config.notesDir / Config.claudeSkillsDir.
   readonly notesDir: string
   readonly claudeSkillsDir: string
+  // 投入用の worktree を作る親(gitWorktree.ts)。null なら worktree を切らず、
+  // 作業ディレクトリをそのまま使う。
+  readonly worktreeDir: string | null
   // Parent of the throwaway dirs that 「対応してから登録」 sessions run in
   // (skillSessionService.ts). Omitted → the OS temp dir; tests point it at a tmp dir.
   readonly adhocTempRoot?: string

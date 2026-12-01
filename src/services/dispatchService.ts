@@ -9,6 +9,7 @@ import type { CreatedWorkspace, HerdrAgentStatus, HerdrClient } from '../herdr/h
 import { logger } from '../logger'
 import type { Todo } from '../types'
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
+import { prepareDispatchWorktree, type WorktreeOptions } from './gitWorktree'
 import { herdrWorkspaceLabel } from './herdrWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
 import { hasPotetoMode, withPotetoMode } from './pstackSkill'
@@ -68,6 +69,9 @@ export interface DispatchOptions extends AgentLaunchOptions {
   /** Claude Code の設定ディレクトリ。ここと作業ディレクトリの設定で pstack が
    * 使えると分かれば、依頼文を /pstack:poteto-mode で始める。省略時は付けない。 */
   readonly claudeConfigDir?: string
+  /** 作業ディレクトリが git リポジトリなら、専用の worktree で起動する
+   * (gitWorktree.ts)。省略時は作業ディレクトリをそのまま使う。 */
+  readonly worktree?: WorktreeOptions
 }
 
 /** A dispatched Todo, plus whether the task prompt was confirmed delivered
@@ -464,7 +468,16 @@ async function dispatchTodoOnce(
   const taskPrompt = buildTaskPrompt(todo, options.promptBody, potetoMode)
 
   await herdr.assertDispatchCompatible?.()
-  const workspace = await createLoggedWorkspace(herdr, todoId, herdrWorkspaceLabel(todo), workspacePath)
+  const worktree = options.worktree
+    ? await prepareDispatchWorktree(options.worktree, workspacePath, todoId)
+    : null
+  let workspace: CreatedWorkspace
+  try {
+    workspace = await createLoggedWorkspace(herdr, todoId, herdrWorkspaceLabel(todo), worktree?.cwd ?? workspacePath)
+  } catch (err) {
+    await worktree?.discard()
+    throw err
+  }
 
   // Record the new session immediately: if a later step fails we can both
   // detect (session_state) and roll back (herdrWorkspaceId) the workspace we
@@ -493,6 +506,7 @@ async function dispatchTodoOnce(
     )
   } catch (err) {
     await rollbackDispatch(db, herdr, todoId, workspace.workspaceId, err)
+    await worktree?.discard()
     throw err
   }
 

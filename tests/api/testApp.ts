@@ -201,6 +201,7 @@ export function createRawTestApp(overrides: Partial<AppDependencies> = {}): RawT
     allowedModels: ['opus', 'sonnet', 'haiku', 'fable', 'codex'],
     mcpBinPath: null,
     notesDir: '/tmp/dot-connect-test-notes',
+    worktreeDir: null,
     claudeSkillsDir: '/tmp/dot-connect-test-claude/skills',
     capabilities: async () => ({ dispatch: true, sessionFocus: true, mcpBinPath: null }),
     dispatchAgentReadyTimeoutMs: 100,

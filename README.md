@@ -68,7 +68,9 @@ herdr上のClaude Code / Codex CLIセッションとして投入(dispatch)し、
    ダイアログで「▶ 投入する」を押したものだけが herdr で動く(勝手には
    始めない)。急ぐものは各行の「▶ 投入」で手動でも投入できる(バッファぶんの
    枠まで)。動いているセッションはサイドバーの WIP メーターの下に並び、
-   完了は TODO の「完了にする」で確定する。
+   完了は TODO の「完了にする」で確定する。作業ディレクトリが git
+   リポジトリなら、投入のたびに TODO 専用の worktree で作業する
+   ([投入の worktree](#投入の-worktree))。
 
 Google カレンダーの予定をスケジュール画面に重ねるには、設定(⌘,)の「Google
 カレンダー」に iCal 形式の非公開 URL を登録する([Google カレンダーの予定を
@@ -169,6 +171,29 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
   作って TODO を登録し、完了にする(承認待ちはしない。直したければそのまま
   頼めば直す)。セッションは TODO に紐づけないので、完了にしてもワークスペースは
   閉じない。一時ディレクトリは dot-connect からは消さない。
+
+### 投入の worktree
+
+作業ディレクトリが git リポジトリのときは、その作業ツリーを直接使わず、
+TODO 専用の worktree でエージェント(Claude Code / Codex)を起動する。
+
+1. `git ls-remote --symref origin HEAD` で `origin` のデフォルトブランチを調べる
+   (手元の `origin/HEAD` は使わない)
+2. そのブランチを `git fetch` し、そこから `dc/todo-<id>` を切る(upstream は
+   付けない)
+3. `~/.local/dot-connect/worktrees/<リポジトリ名>-<ハッシュ>/todo-<id>`
+   (`DOT_CONNECT_WORKTREE_DIR`)に worktree を作って herdr で開く。作業
+   ディレクトリがサブディレクトリなら、worktree 内の同じ場所で開く
+
+- 同じ TODO を投入し直すと、同じ worktree の続きから始める(fetch しない)
+- `origin` が無い・つながらないなど、途中で失敗したら投入を中止する。元の
+  作業ディレクトリでは実行しない。今回作った worktree は片付ける
+- 投入できた worktree とブランチは、TODO を完了・削除しても残す。不要になったら
+  `git worktree remove <パス>` と `git branch -d dc/todo-<id>` で消す
+- git で管理していないファイル(`.env`、`node_modules` など)は worktree に
+  入らない
+- git リポジトリでない作業ディレクトリは、そのまま使う。Grill は worktree を
+  使わない
 
 ### スケジュール(1日の予定)
 
@@ -344,6 +369,7 @@ bun run src/server.ts   # http://localhost:5757
 | `DOT_CONNECT_DESKTOP` | (未設定) | デスクトップアプリのシェルがサイドカー起動時に設定する。stdinのEOFで自己終了するようになるため、通常は手で設定しない |
 | `DOT_CONNECT_MCP_BIN` | (未設定) | 同梱MCPサーバーのバイナリパス。デスクトップアプリのシェルが設定し、設定ダイアログの「MCP登録コマンド」に使われる |
 | `DOT_CONNECT_NOTES_DIR` | `~/.local/dot-connect/notes` | dot-connect スキルの記録ファイル(`workspaces.md` / `models.md` / `history.md`)の置き場所 |
+| `DOT_CONNECT_WORKTREE_DIR` | `~/.local/dot-connect/worktrees` | [投入の worktree](#投入の-worktree) を作る場所 |
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | 設定ダイアログからスキルをインストールする先(`<ここ>/skills/dot-connect/SKILL.md`) |
 
 `DB_PATH` の既定値はカレントディレクトリに依存しない絶対パスに解決される

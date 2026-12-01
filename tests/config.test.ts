@@ -50,6 +50,7 @@ describe('loadConfig', () => {
       HOST: '127.0.0.1',
       DOT_CONNECT_API_TOKEN: 'secret-token',
       DOT_CONNECT_NOTES_DIR: '/tmp/notes',
+      DOT_CONNECT_WORKTREE_DIR: '/tmp/worktrees',
       CLAUDE_CONFIG_DIR: '/tmp/claude',
     })
     expect(config).toEqual({
@@ -70,12 +71,14 @@ describe('loadConfig', () => {
       mcpBinPath: null,
       notesDir: '/tmp/notes',
       claudeSkillsDir: '/tmp/claude/skills',
+      worktreeDir: '/tmp/worktrees',
     })
   })
 
   test('notesDir / claudeSkillsDir default under the home directory', () => {
     const config = loadConfig({})
     expect(config.notesDir).toBe(join(homedir(), '.local', 'dot-connect', 'notes'))
+    expect(config.worktreeDir).toBe(join(homedir(), '.local', 'dot-connect', 'worktrees'))
     expect(config.claudeSkillsDir).toBe(join(homedir(), '.claude', 'skills'))
   })
 

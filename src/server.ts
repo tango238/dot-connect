@@ -46,6 +46,7 @@ export function buildDependencies(): AppDependencies {
     allowedModels: config.allowedModels,
     mcpBinPath: config.mcpBinPath,
     notesDir: config.notesDir,
+    worktreeDir: config.worktreeDir,
     claudeSkillsDir: config.claudeSkillsDir,
     capabilities: () =>
       (cachedCapabilities ??= detectCapabilities(spawnExec, {

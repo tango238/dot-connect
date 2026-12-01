@@ -32,6 +32,8 @@ export interface Config {
   // Plain-text notes the dot-connect skill reads and appends to (see
   // skillNotesService.ts). Opened from the settings dialog in Finder.
   readonly notesDir: string
+  // 投入用の git worktree を作る親ディレクトリ(gitWorktree.ts)。
+  readonly worktreeDir: string
   // Where the settings dialog installs the dot-connect skill:
   // <CLAUDE_CONFIG_DIR or ~/.claude>/skills.
   readonly claudeSkillsDir: string
@@ -141,6 +143,7 @@ function readConfig(env: NodeJS.ProcessEnv): Config {
     reportAutoRefresh: env.DOT_CONNECT_REPORT_AUTO_REFRESH !== '0',
     mcpBinPath: readOptionalString(env.DOT_CONNECT_MCP_BIN),
     notesDir: resolve(readOptionalString(env.DOT_CONNECT_NOTES_DIR) ?? join(homedir(), '.local', 'dot-connect', 'notes')),
+    worktreeDir: resolve(readOptionalString(env.DOT_CONNECT_WORKTREE_DIR) ?? join(homedir(), '.local', 'dot-connect', 'worktrees')),
     claudeSkillsDir: join(resolve(readOptionalString(env.CLAUDE_CONFIG_DIR) ?? join(homedir(), '.claude')), 'skills'),
   }
 }

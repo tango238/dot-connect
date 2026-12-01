@@ -37,6 +37,7 @@ function dispatchTodoHandler(deps: AppDependencies) {
         model,
         allowedModels: deps.allowedModels,
         claudeConfigDir: dirname(deps.claudeSkillsDir),
+        worktree: deps.worktreeDir === null ? undefined : { exec: deps.exec, root: deps.worktreeDir },
         settleMs: deps.dispatchSettleMs,
         deliveryConfirmTimeoutMs: deps.dispatchDeliveryConfirmTimeoutMs,
       })
