@@ -16,6 +16,18 @@ export function assertPromptTextSupported(text: string): void {
   }
 }
 
+export interface SlashPrompt {
+  readonly command: string
+  readonly body: string
+}
+
+// 「/コマンド 本文」の形なら2つに分ける。引数の無いコマンドや、"/Users/…" の
+// ようなパスで始まる文は null。
+export function splitSlashCommand(text: string): SlashPrompt | null {
+  const match = /^\s*(\/[A-Za-z0-9_:.-]+)\s+(\S[\s\S]*)$/.exec(text)
+  return match ? { command: match[1]!, body: match[2]! } : null
+}
+
 export function buildPromptArgs(binary: string, target: string, text: string): string[] {
   assertPromptTextSupported(text)
   return [binary, 'agent', 'prompt', target, text]

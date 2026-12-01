@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite'
-import { assertPromptTextSupported } from '../herdr/promptArgs'
+import { assertPromptTextSupported, splitSlashCommand } from '../herdr/promptArgs'
 import { ExecTimeoutError } from '../herdr/exec'
 import * as dispatchEventRepo from '../db/dispatchEventRepo'
 import * as promptHistoryRepo from '../db/promptHistoryRepo'
@@ -41,6 +41,9 @@ export interface AgentLaunchOptions {
    * ディレクトリ(skillSessionService.ts の notesDir)で使うためのもので、
    * ユーザーが選んだ作業ディレクトリへの投入では使わない。 */
   readonly acceptTrustDialog?: boolean
+  /** 先頭のスラッシュコマンドを本文と分け、入力欄に打ち込んでから本文を送る
+   * (deliverTaskPrompt 参照)。Claude Code に渡すときに指定する。 */
+  readonly typeSlashCommand?: boolean
 }
 
 export interface DispatchOptions extends AgentLaunchOptions {
@@ -130,6 +133,9 @@ function buildTaskPrompt(todo: Todo, promptBody: string | undefined, potetoMode:
     throw new BadRequestError('プロンプトが長すぎます')
   }
   assertPromptTextSupported(prompt)
+  // 分けて送る場合は本文だけが引数になるので、そちらも確かめる。
+  const split = splitSlashCommand(prompt)
+  if (split !== null) assertPromptTextSupported(split.body)
   return prompt
 }
 
@@ -254,6 +260,25 @@ async function pollAgentStatus(
   }
 }
 
+// `agent prompt` は本文を貼り付けて送る。Claude Code は長い貼り付けを
+// <pasted_content> にまとめるので、先頭の /コマンド がコマンドと認識されない
+// (2.1.333 で確認)。コマンド名だけは先に打ち込む。末尾の空白で補完メニューが
+// 閉じ、続く貼り付けがコマンドの引数になる。
+async function submitTaskPrompt(
+  herdr: HerdrClient,
+  paneId: string,
+  taskPrompt: string,
+  typeSlashCommand: boolean
+): Promise<void> {
+  const split = typeSlashCommand ? splitSlashCommand(taskPrompt) : null
+  if (split === null) {
+    await herdr.submitPrompt(paneId, taskPrompt)
+    return
+  }
+  await herdr.sendText(paneId, `${split.command} `)
+  await herdr.submitPrompt(paneId, split.body)
+}
+
 // Herdr owns paste + submission. Never retype or send an extra Enter: a
 // delayed status update or pane echo cannot prove submission did not happen.
 async function deliverTaskPrompt(
@@ -264,7 +289,7 @@ async function deliverTaskPrompt(
   options: AgentLaunchOptions
 ): Promise<boolean> {
   try {
-    await herdr.submitPrompt(paneId, taskPrompt)
+    await submitTaskPrompt(herdr, paneId, taskPrompt, options.typeSlashCommand ?? false)
   } catch (err) {
     // A killed client may already have handed the request to Herdr. Keep the
     // session for inspection instead of inviting a duplicate manual dispatch.
@@ -502,7 +527,7 @@ async function dispatchTodoOnce(
       model === CODEX_MODEL ? 'Codex' : 'Claude Code',
       taskPrompt,
       todoId,
-      options
+      { ...options, typeSlashCommand: model !== CODEX_MODEL }
     )
   } catch (err) {
     await rollbackDispatch(db, herdr, todoId, workspace.workspaceId, err)

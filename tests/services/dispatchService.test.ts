@@ -76,6 +76,39 @@ function fakeClient(created: CreatedWorkspace): RecordedClient {
   return client
 }
 
+describe('dispatchTodo with a slash command', () => {
+  async function send(promptBody: string, model?: string) {
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/tmp' })
+    const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
+    const order: string[] = []
+    const submit = client.submitPrompt.bind(client)
+    client.sendText = async (_paneId, text) => { order.push(`type:${text}`) }
+    client.submitPrompt = async (paneId, text) => { order.push(`prompt:${text}`); await submit(paneId, text) }
+    await dispatchTodo(db, client, todo.id, {
+      claudeBin: 'claude', promptBody, model, sleep: noSleep, ...fastDeliveryOptions,
+    })
+    return order
+  }
+
+  test('types the command first, then pastes the rest', async () => {
+    expect(await send('/pstack:poteto-mode 直す\n\n## 背景')).toEqual([
+      'type:/pstack:poteto-mode ',
+      'prompt:直す\n\n## 背景',
+    ])
+  })
+
+  test('sends a plain prompt, a path, or a bare command in one piece', async () => {
+    for (const prompt of ['直す', '/Users/go/a.txt を直す', '/compact']) {
+      db = createDatabase(':memory:')
+      expect(await send(prompt)).toEqual([`prompt:${prompt}`])
+    }
+  })
+
+  test('sends the whole prompt to Codex', async () => {
+    expect(await send('/review この差分', 'codex')).toEqual(['prompt:/review この差分'])
+  })
+})
+
 describe('dispatchTodo', () => {
   test('throws NotFoundError for a missing todo', async () => {
     const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
