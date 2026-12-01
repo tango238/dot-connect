@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  appendWorkspacePathLine,
+  buildAdditionalWorkspacePathsCreatePatch,
+  buildAdditionalWorkspacePathsEditPatch,
   buildWorkspacePathCreatePatch,
   buildWorkspacePathEditPatch,
+  parseWorkspacePathLines,
 } from '../../public/js/lib/workspacePathPatch.js'
 
 describe('buildWorkspacePathCreatePatch', () => {
@@ -33,5 +37,27 @@ describe('buildWorkspacePathEditPatch', () => {
 
   test('sends an explicit null to clear when the field is emptied', () => {
     expect(buildWorkspacePathEditPatch('')).toEqual({ workspacePath: null })
+  })
+})
+
+describe('additional workspace paths', () => {
+  test('parseWorkspacePathLines keeps one trimmed path per non-blank line', () => {
+    expect(parseWorkspacePathLines('  /a  \n\n /b\r\n   ')).toEqual(['/a', '/b'])
+  })
+
+  test('the create patch omits the field when nothing is entered', () => {
+    expect(buildAdditionalWorkspacePathsCreatePatch(' \n ')).toEqual({})
+    expect(buildAdditionalWorkspacePathsCreatePatch('/a\n/b')).toEqual({ additionalWorkspacePaths: ['/a', '/b'] })
+  })
+
+  test('the edit patch always sends the list, [] when emptied (omitting would mean "unchanged")', () => {
+    expect(buildAdditionalWorkspacePathsEditPatch('')).toEqual({ additionalWorkspacePaths: [] })
+    expect(buildAdditionalWorkspacePathsEditPatch('/a\n')).toEqual({ additionalWorkspacePaths: ['/a'] })
+  })
+
+  test('appendWorkspacePathLine adds a picked path once', () => {
+    expect(appendWorkspacePathLine('', '/a')).toBe('/a')
+    expect(appendWorkspacePathLine('/a\n', '/b')).toBe('/a\n/b')
+    expect(appendWorkspacePathLine('/a\n/b', '/a')).toBe('/a\n/b')
   })
 })

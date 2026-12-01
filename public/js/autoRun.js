@@ -15,6 +15,7 @@
 import { api } from './api.js'
 import { refreshTodos } from './data.js'
 import { shouldWarnAboutDelivery } from './lib/dispatchResult.js'
+import { workspacePathListHtml } from './lib/todoFormFields.js'
 import { autoRunPlan } from './lib/weekQueue.js'
 import { getState, setState, subscribe } from './state.js'
 import { $, escapeHtml, toast, toastError, toastWarning } from './utils.js'
@@ -69,6 +70,7 @@ function renderDialog() {
       <div class="auto-run-title"><span class="todo-id">#${todo.id}</span> ${escapeHtml(todo.title)}</div>
       <div class="auto-run-meta">
         <span>作業ディレクトリ: <code>${escapeHtml(todo.workspacePath ?? '')}</code></span>
+        ${todo.additionalWorkspacePaths?.length ? `<span>追加の作業ディレクトリ: ${workspacePathListHtml(todo.additionalWorkspacePaths)}</span>` : ''}
         <span>モデル: <code>${escapeHtml(todo.model ?? '既定')}</code></span>
         <span>空き枠 ${plan.capacity.free} / 同時 ${plan.capacity.slots}(実行中 ${plan.capacity.running})</span>
       </div>

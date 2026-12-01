@@ -28,7 +28,11 @@ import { DEFAULT_MINUTES, MAX_MINUTES, formatRemaining, isActive, remainingMs } 
 import { DETAIL_GROUPS, detailRows, formatDateTime } from './lib/todoDetail.js'
 import { DISPATCH_MODE_OPTIONS, dispatchModeLabel, dispatchModeNote } from './lib/dispatchMode.js'
 import { todoFormFieldIds, todoFormFieldsHtml } from './lib/todoFormFields.js'
-import { buildWorkspacePathEditPatch } from './lib/workspacePathPatch.js'
+import {
+  appendWorkspacePathLine,
+  buildAdditionalWorkspacePathsEditPatch,
+  buildWorkspacePathEditPatch,
+} from './lib/workspacePathPatch.js'
 import { currentPomodoro, onPomodoroChange, startPomodoro } from './pomodoro.js'
 import { isSettingsDialogOpen } from './settingsDialog.js'
 import { getState, subscribe } from './state.js'
@@ -108,6 +112,7 @@ function startEditing(todo) {
     importance: String(priorityLevel(todo.importance)),
     dueDate: todo.dueDate ?? '',
     workspacePath: todo.workspacePath ?? '',
+    additionalWorkspacePaths: (todo.additionalWorkspacePaths ?? []).join('\n'),
     model: resolveModelSelectValue(todo.model, getState().models),
   }
   const schedule = scheduleFields(todo)
@@ -120,7 +125,7 @@ function editFormBlock() {
   const fields = todoFormFieldsHtml({
     prefix: 'detail-edit',
     values: editDraft,
-    options: { priority: priorityLevelOptions, model: modelOptions },
+    options: { priority: priorityLevelOptions, model: modelOptions, workspaces: getState().workspaces },
   })
   return `<div class="inline-form stacked detail-edit-form">
     ${fields}
@@ -160,6 +165,7 @@ async function saveEdit() {
       dueDate: draft.dueDate || null,
       ...schedule,
       ...buildWorkspacePathEditPatch(draft.workspacePath),
+      ...buildAdditionalWorkspacePathsEditPatch(draft.additionalWorkspacePaths),
       ...buildModelEditPatch(draft.model),
     })
     editDraft = null
@@ -710,6 +716,13 @@ export function initTodoDetailDialog() {
     }
     if (ev.target.id === DISPATCH_MODE_ID) {
       void changeDispatchMode(ev.target.value)
+      return
+    }
+    if (ev.target.id === 'detail-edit-ws-extra-pick') {
+      if (editDraft && ev.target.value) {
+        editDraft.additionalWorkspacePaths = appendWorkspacePathLine(editDraft.additionalWorkspacePaths, ev.target.value)
+        renderDialog()
+      }
       return
     }
     if (ev.target.id !== 'attachment-file-input') return

@@ -18,7 +18,11 @@ import { needsCompletionConfirm } from './lib/completionConfirm.js'
 import { groupByRecentActivity } from './lib/todoActivity.js'
 import { sortActiveTodos } from './lib/todoOrder.js'
 import { buildWorkspaceDatalistOptions } from './lib/workspaceOptions.js'
-import { buildWorkspacePathCreatePatch } from './lib/workspacePathPatch.js'
+import {
+  appendWorkspacePathLine,
+  buildAdditionalWorkspacePathsCreatePatch,
+  buildWorkspacePathCreatePatch,
+} from './lib/workspacePathPatch.js'
 import { openActionMenu, openLinkMenu } from './linkMenu.js'
 import { openWorkspaceManager } from './workspaceManager.js'
 import { openIssueImportDialog } from './issueImportDialog.js'
@@ -255,6 +259,7 @@ function renderNewTodoForm() {
     options: {
       priority: priorityLevelOptions,
       model: modelOptions,
+      workspaces: getState().workspaces,
       milestone: (selected) => `<option value="">未紐付け</option>${milestoneOptions(selected)}`,
     },
     placeholders: { title: '例: ログイン画面のエラーハンドリングを追加', description: '補足があれば' },
@@ -393,6 +398,7 @@ async function createTodo() {
     return
   }
   const wsRaw = $('#new-todo-ws').value
+  const wsExtraRaw = $('#new-todo-ws-extra').value
   const modelRaw = $('#new-todo-model').value
   try {
     await api.createTodo({
@@ -404,6 +410,7 @@ async function createTodo() {
       dueDate: dueRaw || null,
       ...schedule,
       ...buildWorkspacePathCreatePatch(wsRaw),
+      ...buildAdditionalWorkspacePathsCreatePatch(wsExtraRaw),
       ...buildModelCreatePatch(modelRaw),
     })
     toast('TODOを作成しました')
@@ -500,6 +507,7 @@ function captureOpenFormValues() {
       schedStart: $('#new-todo-sched-start')?.value,
       schedEnd: $('#new-todo-sched-end')?.value,
       ws: $('#new-todo-ws')?.value,
+      wsExtra: $('#new-todo-ws-extra')?.value,
       model: $('#new-todo-model')?.value,
     })
   }
@@ -532,6 +540,7 @@ function restoreOpenFormValues(captured) {
       setFieldValue('new-todo-sched-start', entry.schedStart)
       setFieldValue('new-todo-sched-end', entry.schedEnd)
       setFieldValue('new-todo-ws', entry.ws)
+      setFieldValue('new-todo-ws-extra', entry.wsExtra)
       setFieldValue('new-todo-model', entry.model)
     }
   }
@@ -588,6 +597,14 @@ export function initTodos() {
         }
       },
     })
+  })
+
+  // 登録済みの作業ディレクトリを「追加の作業ディレクトリ」へ足す。
+  $('#new-todo-form').addEventListener('change', (ev) => {
+    if (ev.target.id !== 'new-todo-ws-extra-pick' || !ev.target.value) return
+    const textarea = $('#new-todo-ws-extra')
+    textarea.value = appendWorkspacePathLine(textarea.value, ev.target.value)
+    ev.target.value = ''
   })
 
   $('#new-todo-form').addEventListener('click', (ev) => {

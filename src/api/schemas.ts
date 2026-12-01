@@ -55,6 +55,16 @@ function isAbsolutePath(value: string): boolean {
   return value.startsWith('/')
 }
 
+// 追加の作業ディレクトリは herdr が生きたシェルに打ち込むコマンド行に入る
+// (dispatchService.ts の buildAgentCommand)。改行などの制御文字はクォートの
+// 外で効いてしまうので受け付けない。作業ディレクトリ本体も同じ規則にそろえる。
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f]/
+const CONTROL_CHARACTER_MESSAGE = 'パスに制御文字(改行など)は使えません'
+
+function hasNoControlCharacters(value: string): boolean {
+  return !CONTROL_CHARACTER_PATTERN.test(value)
+}
+
 // A blank form field (empty string, or whitespace-only) is treated the same
 // as not providing a path at all — coerced to null — rather than a 400.
 // Without this, a whitespace-only value would pass a bare `.min(1)` check
@@ -84,8 +94,30 @@ const nullableWorkspacePath = z
   .trim()
   .max(WORKSPACE_PATH_MAX_LENGTH)
   .refine((value) => value.length === 0 || isAbsolutePath(value), ABSOLUTE_PATH_MESSAGE)
+  .refine(hasNoControlCharacters, CONTROL_CHARACTER_MESSAGE)
   .transform((value) => (value.length > 0 ? value : null))
   .nullable()
+  .optional()
+
+// 投入時に --add-dir で渡す追加の作業ディレクトリ。各要素は workspacePath と
+// 同じ形(絶対パス・長さ・制御文字なし)で、空欄は黙って落とす。undefined は
+// 据え置き、[] で空にする。重複や workspacePath との重なりは todoRepo.ts が除く。
+export const ADDITIONAL_WORKSPACE_PATHS_MAX_COUNT = 10
+
+const additionalWorkspacePaths = z
+  .array(
+    z
+      .string()
+      .trim()
+      .max(WORKSPACE_PATH_MAX_LENGTH)
+      .refine((value) => value.length === 0 || isAbsolutePath(value), ABSOLUTE_PATH_MESSAGE)
+      .refine(hasNoControlCharacters, CONTROL_CHARACTER_MESSAGE)
+  )
+  .transform((paths) => paths.filter((path) => path.length > 0))
+  .refine(
+    (paths) => paths.length <= ADDITIONAL_WORKSPACE_PATHS_MAX_COUNT,
+    `追加の作業ディレクトリは${ADDITIONAL_WORKSPACE_PATHS_MAX_COUNT}個までです`
+  )
   .optional()
 
 // A Claude Code model alias (e.g. "opus"), not a free-form string — the
@@ -187,6 +219,7 @@ export const createTodoSchema = withScheduleCheck(
     scheduledStart: nullableScheduledAt,
     scheduledEnd: nullableScheduledAt,
     workspacePath: nullableWorkspacePath,
+    additionalWorkspacePaths,
     model: nullableModel,
   })
 )
@@ -202,6 +235,7 @@ export const updateTodoSchema = withScheduleCheck(
     scheduledStart: nullableScheduledAt,
     scheduledEnd: nullableScheduledAt,
     workspacePath: nullableWorkspacePath,
+    additionalWorkspacePaths,
     model: nullableModel,
     // herdr / 自分 の明示指定。null で「自動」に戻す。
     dispatchMode: z.enum(['herdr', 'self']).nullable().optional(),
@@ -357,6 +391,7 @@ export const dispatchRequestSchema = z.object({
     .min(1)
     .max(WORKSPACE_PATH_MAX_LENGTH)
     .refine(isAbsolutePath, ABSOLUTE_PATH_MESSAGE)
+    .refine(hasNoControlCharacters, CONTROL_CHARACTER_MESSAGE)
     .optional(),
   // Overrides (and persists onto the todo) the Claude Code model for this
   // dispatch. Omitted means "use the todo's already-stored model" (same

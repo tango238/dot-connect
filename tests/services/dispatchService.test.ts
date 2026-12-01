@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import type { Database } from 'bun:sqlite'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createDatabase } from '../../src/db/database'
 import * as dispatchEventRepo from '../../src/db/dispatchEventRepo'
 import * as promptHistoryRepo from '../../src/db/promptHistoryRepo'
@@ -12,7 +15,8 @@ import type {
   HerdrClient,
   HerdrSnapshot,
 } from '../../src/herdr/herdrClient'
-import { dispatchTodo } from '../../src/services/dispatchService'
+import { spawnExec } from '../../src/herdr/exec'
+import { buildAgentCommand, dispatchTodo, shellQuote } from '../../src/services/dispatchService'
 import { BadRequestError, ConflictError, NotFoundError } from '../../src/services/errors'
 import { herdrWorkspaceLabel } from '../../src/services/herdrWorkspaceLabel'
 
@@ -894,5 +898,116 @@ describe('dispatchTodo', () => {
 
     const result = await dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
     expect(result.sessionState).toBe('working')
+  })
+})
+
+describe('dispatchTodo with additional workspace directories', () => {
+  let dirs: string
+
+  beforeEach(() => {
+    dirs = realpathSync(mkdtempSync(join(tmpdir(), 'dc-add-dir-')))
+  })
+
+  afterEach(() => rmSync(dirs, { recursive: true, force: true }))
+
+  function makeDir(name: string): string {
+    const path = join(dirs, name)
+    mkdirSync(path)
+    return path
+  }
+
+  test('passes them to Claude Code as one quoted --add-dir, last, with the primary as cwd', async () => {
+    const extra = [makeDir('with space'), makeDir("it's")]
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/tmp', additionalWorkspacePaths: extra, model: 'opus' })
+    const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
+    await dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep, ...fastDeliveryOptions })
+
+    expect(client.createWorkspaceCalls[0]?.cwd).toBe('/tmp')
+    expect(client.runInPaneCalls[0]?.command).toBe(
+      `claude --model opus --add-dir '${extra[0]}' '${dirs}/it'\\''s'`
+    )
+    // worktree を使っていなければ依頼文はそのまま
+    expect(client.submitPromptCalls.map((c) => c.text)).toEqual(['t'])
+    expect(workspacePathHistoryRepo.listAll(db).map((h) => h.path).sort()).toEqual(['/tmp', ...extra].sort())
+  })
+
+  test('repeats --add-dir for Codex, which takes one directory per flag', async () => {
+    const extra = [makeDir('a'), makeDir('b')]
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/tmp', additionalWorkspacePaths: extra, model: 'codex' })
+    const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
+    await dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep, ...fastDeliveryOptions })
+    expect(client.runInPaneCalls[0]?.command).toBe(`codex --add-dir '${extra[0]}' --add-dir '${extra[1]}'`)
+  })
+
+  test('fails before any herdr call when an additional directory does not exist', async () => {
+    const missing = join(dirs, 'missing')
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/tmp', additionalWorkspacePaths: [missing] })
+    const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
+    let compatibilityChecked = false
+    client.assertDispatchCompatible = async () => { compatibilityChecked = true }
+
+    await expect(
+      dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
+    ).rejects.toBeInstanceOf(BadRequestError)
+    expect(compatibilityChecked).toBe(false)
+    expect(client.createWorkspaceCalls).toEqual([])
+    expect(client.snapshotCalls).toEqual([])
+  })
+
+  test('uses the stored list as adjusted for a dispatch-time workspacePath override', async () => {
+    const [a, b] = [makeDir('a'), makeDir('b')]
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/tmp', additionalWorkspacePaths: [a, b] })
+    const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
+    await dispatchTodo(db, client, todo.id, { claudeBin: 'claude', workspacePath: a, sleep: noSleep, ...fastDeliveryOptions })
+    expect(client.createWorkspaceCalls[0]?.cwd).toBe(a)
+    expect(client.runInPaneCalls[0]?.command).toBe(`claude --add-dir '${b}'`)
+  })
+})
+
+describe('agent stuck on the --add-dir trust dialog', () => {
+  const dialog = [
+    'Adding a new directory to this session',
+    '/Users/you/elsewhere',
+    '❯ 1. Yes, add it',
+    '  2. No',
+  ].join('\n')
+
+  test.each([false, true])('fails with how to trust the directory, without answering it (acceptTrustDialog=%p)', async (acceptTrustDialog) => {
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/tmp' })
+    const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
+    client.agentStatusSequence = ['blocked']
+    client.readPane = async (paneId) => { client.readPaneCalls.push(paneId); return dialog }
+
+    let caught: unknown
+    try {
+      await dispatchTodo(db, client, todo.id, {
+        claudeBin: 'claude', sleep: noSleep, agentReadyTimeoutMs: 0, pollIntervalMs: 1, acceptTrustDialog,
+      })
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(ConflictError)
+    expect((caught as Error).message).toContain('追加の作業ディレクトリ')
+    expect((caught as Error).message).toContain('claude を起動して信頼')
+    expect(client.sendKeysCalls).toEqual([])
+    expect(client.closeWorkspaceCalls).toEqual(['w1'])
+  })
+})
+
+describe('shellQuote / buildAgentCommand through a real shell', () => {
+  test('every directory reaches the command as one literal argument', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'dc-quote-'))
+    try {
+      const marker = join(tmp, 'pwned')
+      const paths = ['/x/with space', "/x/it's", `/x/$(touch ${marker})`, '/x/`touch ' + marker + '`', '/x/a;b|c&d', '/x/"q"\\n']
+      const command = buildAgentCommand({ claudeBin: `printf '%s\\n'` }, null, paths)
+      const result = await spawnExec(['sh', '-c', command])
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout).toBe(['--add-dir', ...paths].map((p) => `${p}\n`).join(''))
+      expect(existsSync(marker)).toBe(false)
+      expect(shellQuote("it's")).toBe(`'it'\\''s'`)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
   })
 })

@@ -223,6 +223,17 @@ describe('detailRows', () => {
     expect(labels(detailRows(todo({ workspacePath: null }), 'UTC'))).not.toContain('作業ディレクトリ')
   })
 
+  test('additional workspace paths show as one mono row, one per line, and no row when empty', () => {
+    const rows = detailRows(todo({ workspacePath: '/p', additionalWorkspacePaths: ['/a', '/b'] }), 'UTC')
+    expect(rows.find((r) => r.label === '追加の作業ディレクトリ')).toEqual({
+      group: 'herdr 投入',
+      label: '追加の作業ディレクトリ',
+      value: '/a\n/b',
+      mono: true,
+    })
+    expect(labels(detailRows(todo({ workspacePath: '/p', additionalWorkspacePaths: [] }), 'UTC'))).not.toContain('追加の作業ディレクトリ')
+  })
+
   test('timestamps are formatted in the given timezone', () => {
     const rows = detailRows(todo({ createdAt: '2026-07-31 01:44:05' }), 'Asia/Tokyo')
     expect(valueOf(rows, '作成')).toBe('2026-07-31 10:44')

@@ -234,6 +234,8 @@ const ADDITIVE_COLUMNS: readonly { table: string; column: string; definition: st
   // herdr に投入する TODO か自分でやる TODO かの明示指定('herdr' / 'self')。
   // NULL は自動(作業ディレクトリか Grilled があれば herdr)。types.ts 参照。
   { table: 'todos', column: 'dispatch_mode', definition: 'TEXT' },
+  // 追加の作業ディレクトリ(JSON の文字列配列)。形の保証は todoRepo.ts。
+  { table: 'todos', column: 'additional_workspace_paths', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'week_queue', column: 'dispatch', definition: 'INTEGER NOT NULL DEFAULT 1' },
   // 1日スケジュールに置く予定の開始・終了("YYYY-MM-DDTHH:MM" のローカル
   // 時刻、タイムゾーン無し)。両方 NULL が「予定なし」。片方だけ入ることは

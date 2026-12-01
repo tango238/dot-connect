@@ -131,6 +131,9 @@ export interface Todo {
   readonly scheduledStart: string | null
   readonly scheduledEnd: string | null
   readonly workspacePath: string | null
+  // 投入時に --add-dir で渡す追加の作業ディレクトリ。常に配列で、
+  // workspacePath と重複せず、workspacePath が null なら空(todoRepo.ts が保証)。
+  readonly additionalWorkspacePaths: readonly string[]
   // Claude Code model alias (opus/sonnet/haiku/fable, or a config-extended
   // value — see modelValidation.ts) to launch with on dispatch. null means
   // "use claude's own default", i.e. no --model flag is passed.

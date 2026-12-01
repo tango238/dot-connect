@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { TODO_FORM_FIELDS, todoFormFieldIds, todoFormFieldsHtml } from '../../public/js/lib/todoFormFields.js'
+import { TODO_FORM_FIELDS, todoFormFieldIds, todoFormFieldsHtml, workspacePathListHtml } from '../../public/js/lib/todoFormFields.js'
 
 const options = {
   priority: (selected) => `<option value="${selected}" selected>${selected}</option>`,
@@ -82,5 +82,28 @@ describe('todoFormFieldsHtml', () => {
     expect(ids['detail-edit-sched-start']).toBe('schedStart')
     expect(ids['detail-edit-ws']).toBe('workspacePath')
     expect(Object.keys(ids)).toHaveLength(Object.keys(TODO_FORM_FIELDS).length)
+  })
+})
+
+describe('additional workspace directories field', () => {
+  test('is a textarea right after 作業ディレクトリ, filled with the escaped lines', () => {
+    const html = render({
+      values: { workspacePath: '/p', additionalWorkspacePaths: '/a\n/<b>&"c"' },
+    })
+    expect(html).toContain('<textarea id="detail-edit-ws-extra"')
+    expect(html).toContain('>/a\n/&lt;b&gt;&amp;&quot;c&quot;</textarea>')
+    expect(html.indexOf('detail-edit-ws-extra')).toBeGreaterThan(html.indexOf('id="detail-edit-ws"'))
+    expect(todoFormFieldIds('detail-edit')['detail-edit-ws-extra']).toBe('additionalWorkspacePaths')
+  })
+
+  test('offers registered workspaces to append, escaped, only when there are any', () => {
+    expect(render()).not.toContain('detail-edit-ws-extra-pick')
+    const html = render({ options: { ...options, workspaces: [{ name: 'lib<x>', path: '/l"ib' }] } })
+    expect(html).toContain('id="detail-edit-ws-extra-pick"')
+    expect(html).toContain('<option value="/l&quot;ib">lib&lt;x&gt; (/l&quot;ib)</option>')
+  })
+
+  test('workspacePathListHtml escapes every path', () => {
+    expect(workspacePathListHtml(['/a', '/<b>'])).toBe('<code>/a</code><br><code>/&lt;b&gt;</code>')
   })
 })

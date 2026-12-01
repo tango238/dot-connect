@@ -14,6 +14,10 @@ export const listTodosShape = {
 const WORKSPACE_PATH_DESCRIPTION =
   'TODOをherdrに投入して実行する際の作業ディレクトリ(絶対パス)。作成/更新時点では任意だが、実際に投入(dispatch)する際には必須になる。ここで設定しておくと投入時にそのまま使われる(投入時に別のパスを指定した場合はそちらが優先され、このTODOの設定として上書き保存される)。'
 
+// 追加の作業ディレクトリ。投入時に Claude Code / Codex へ --add-dir で渡す。
+const ADDITIONAL_WORKSPACE_PATHS_DESCRIPTION =
+  '投入時に作業ディレクトリと一緒にエージェントへ渡す(--add-dir)追加の作業ディレクトリ(絶対パス、10個まで)。作業ディレクトリと同じパスや重複は除かれ、作業ディレクトリが未設定なら保存されない。'
+
 // dispatch自体はMCP経由で実行できない(前述)が、投入時に使われるモデルの
 // 値はworkspacePathと同様にMCP経由で作成/更新したTODOにも引き継がれる。
 const MODEL_DESCRIPTION =
@@ -41,6 +45,7 @@ export const createTodoShape = {
   scheduledStart: z.string().min(1).optional().describe(SCHEDULED_START_DESCRIPTION),
   scheduledEnd: z.string().min(1).optional().describe(SCHEDULED_END_DESCRIPTION),
   workspacePath: z.string().min(1).optional().describe(WORKSPACE_PATH_DESCRIPTION),
+  additionalWorkspacePaths: z.array(z.string().min(1)).optional().describe(ADDITIONAL_WORKSPACE_PATHS_DESCRIPTION),
   model: z.string().min(1).optional().describe(MODEL_DESCRIPTION),
 }
 
@@ -70,6 +75,10 @@ export const updateTodoShape = {
     .nullable()
     .optional()
     .describe(`${WORKSPACE_PATH_DESCRIPTION} null を指定すると設定済みの値をクリアする。`),
+  additionalWorkspacePaths: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(`${ADDITIONAL_WORKSPACE_PATHS_DESCRIPTION} 省略すると変えず、[] で空にする。指定すると一覧全体を置き換える。`),
   model: z
     .string()
     .min(1)
@@ -172,6 +181,7 @@ export function createTodo(
     scheduledStart?: string
     scheduledEnd?: string
     workspacePath?: string
+    additionalWorkspacePaths?: string[]
     model?: string
   }
 ) {
@@ -191,6 +201,7 @@ export function updateTodo(
     scheduledStart?: string | null
     scheduledEnd?: string | null
     workspacePath?: string | null
+    additionalWorkspacePaths?: string[]
     model?: string | null
     dispatchMode?: 'herdr' | 'self' | null
   }

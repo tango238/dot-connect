@@ -28,6 +28,7 @@ interface TodoRow {
   scheduled_start: string | null
   scheduled_end: string | null
   workspace_path: string | null
+  additional_workspace_paths: string
   herdr_workspace_id: string | null
   herdr_tab_id: string | null
   herdr_pane_id: string | null
@@ -47,7 +48,7 @@ const SELECT_WITH_MILESTONE = `
   SELECT
     t.id, t.title, t.description, t.milestone_id,
     m.title AS milestone_title, m.color AS milestone_color,
-    t.status, t.urgency, t.importance, t.workspace_path,
+    t.status, t.urgency, t.importance, t.workspace_path, t.additional_workspace_paths,
     t.herdr_workspace_id, t.herdr_tab_id, t.herdr_pane_id,
     t.session_state, t.dispatched_at, t.completed_at, t.completed_milestone_id, t.model, t.due_date,
     t.scheduled_start, t.scheduled_end,
@@ -92,6 +93,7 @@ function mapRow(
     scheduledStart: row.scheduled_start,
     scheduledEnd: row.scheduled_end,
     workspacePath: row.workspace_path,
+    additionalWorkspacePaths: JSON.parse(row.additional_workspace_paths) as string[],
     herdrWorkspaceId: row.herdr_workspace_id,
     herdrTabId: row.herdr_tab_id,
     herdrPaneId: row.herdr_pane_id,
@@ -109,6 +111,26 @@ function mapRow(
     attachments,
     comments,
   }
+}
+
+// 比較用: 末尾の / の有無は同じディレクトリとみなす(ルートの "/" はそのまま)。
+function pathKey(path: string): string {
+  return path.replace(/\/+$/, '') || '/'
+}
+
+// 追加の作業ディレクトリの不変条件はここだけが持つ: 前後の空白を落とし、空と
+// 重複と作業ディレクトリ(primary)そのものを除く。primary が無ければ空。
+function normalizeAdditionalPaths(primary: string | null, paths: readonly string[]): string[] {
+  if (primary === null) return []
+  const seen = new Set([pathKey(primary.trim())])
+  const result: string[] = []
+  for (const raw of paths) {
+    const path = raw.trim()
+    if (path.length === 0 || seen.has(pathKey(path))) continue
+    seen.add(pathKey(path))
+    result.push(path)
+  }
+  return result
 }
 
 export function listAll(db: Database): Todo[] {
@@ -157,13 +179,14 @@ export interface CreateTodoInput {
   readonly scheduledStart?: string | null
   readonly scheduledEnd?: string | null
   readonly workspacePath?: string | null
+  readonly additionalWorkspacePaths?: readonly string[]
   readonly model?: string | null
 }
 
 export function create(db: Database, input: CreateTodoInput): Todo {
   const result = db
     .query(
-      `INSERT INTO todos (title, description, milestone_id, urgency, importance, workspace_path, model, due_date, scheduled_start, scheduled_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+      `INSERT INTO todos (title, description, milestone_id, urgency, importance, workspace_path, additional_workspace_paths, model, due_date, scheduled_start, scheduled_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
     )
     .get(
       input.title,
@@ -172,6 +195,7 @@ export function create(db: Database, input: CreateTodoInput): Todo {
       input.urgency ?? PRIORITY_DEFAULT,
       input.importance ?? PRIORITY_DEFAULT,
       input.workspacePath ?? null,
+      JSON.stringify(normalizeAdditionalPaths(input.workspacePath ?? null, input.additionalWorkspacePaths ?? [])),
       input.model ?? null,
       input.dueDate ?? null,
       input.scheduledStart ?? null,
@@ -200,6 +224,9 @@ export interface UpdateTodoInput {
   // undefined leaves the stored path untouched; null explicitly clears it
   // (same convention as milestoneId).
   readonly workspacePath?: string | null
+  // undefined は据え置き、[] で空にする。workspacePath だけを変えても、
+  // 保存済みの値をその新しい workspacePath に合わせて整え直す。
+  readonly additionalWorkspacePaths?: readonly string[]
   // Same undefined/null convention as workspacePath: undefined leaves the
   // stored model untouched, null clears it back to "use claude's default".
   readonly model?: string | null
@@ -208,7 +235,8 @@ export interface UpdateTodoInput {
 }
 
 export function update(db: Database, id: number, input: UpdateTodoInput): Todo | null {
-  if (getById(db, id) === null) {
+  const existing = getById(db, id)
+  if (existing === null) {
     return null
   }
 
@@ -250,6 +278,12 @@ export function update(db: Database, id: number, input: UpdateTodoInput): Todo |
   if (input.workspacePath !== undefined) {
     sets.push('workspace_path = ?')
     values.push(input.workspacePath)
+  }
+  if (input.workspacePath !== undefined || input.additionalWorkspacePaths !== undefined) {
+    const primary = input.workspacePath !== undefined ? input.workspacePath : existing.workspacePath
+    const additional = input.additionalWorkspacePaths ?? existing.additionalWorkspacePaths
+    sets.push('additional_workspace_paths = ?')
+    values.push(JSON.stringify(normalizeAdditionalPaths(primary, additional)))
   }
   if (input.model !== undefined) {
     sets.push('model = ?')

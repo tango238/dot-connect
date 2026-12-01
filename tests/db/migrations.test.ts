@@ -602,3 +602,34 @@ describe('milestones table rebuild for 見送り', () => {
     db.close()
   })
 })
+
+describe('additional_workspace_paths', () => {
+  test('adds the column as an empty list to a database that pre-dates it', () => {
+    createLegacySchema()
+    const seed = new Database(dbPath)
+    seed.run(`INSERT INTO todos (title, workspace_path) VALUES ('t1', '/p')`)
+    seed.close()
+
+    const db = createDatabase(dbPath)
+    const todo = todoRepo.listAll(db)[0]!
+    expect(todo.additionalWorkspacePaths).toEqual([])
+    expect(todoRepo.update(db, todo.id, { additionalWorkspacePaths: ['/a'] })?.additionalWorkspacePaths).toEqual(['/a'])
+    db.close()
+  })
+
+  test('rebuild does not drop the additional_workspace_paths column added by ensureColumn just before it', () => {
+    // Same trap as description/grill_dir: the legacy FK forces the todos
+    // rebuild, whose CREATE/INSERT/SELECT lists must carry the column.
+    createLegacySchema()
+    const seed = new Database(dbPath)
+    seed.run(`ALTER TABLE todos ADD COLUMN additional_workspace_paths TEXT NOT NULL DEFAULT '[]'`)
+    seed.run(`INSERT INTO todos (title, workspace_path, additional_workspace_paths) VALUES ('t1', '/p', '["/a","/b"]')`)
+    seed.close()
+
+    const db = createDatabase(dbPath)
+    const fks = db.query('PRAGMA foreign_key_list(todos)').all() as { from: string }[]
+    expect(fks.some((fk) => fk.from === 'completed_milestone_id')).toBe(false)
+    expect(todoRepo.listAll(db)[0]?.additionalWorkspacePaths).toEqual(['/a', '/b'])
+    db.close()
+  })
+})

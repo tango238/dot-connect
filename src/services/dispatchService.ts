@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite'
+import { statSync } from 'node:fs'
 import { assertPromptTextSupported, splitSlashCommand } from '../herdr/promptArgs'
 import { ExecTimeoutError } from '../herdr/exec'
 import * as dispatchEventRepo from '../db/dispatchEventRepo'
@@ -9,7 +10,7 @@ import type { CreatedWorkspace, HerdrAgentStatus, HerdrClient } from '../herdr/h
 import { logger } from '../logger'
 import type { Todo } from '../types'
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
-import { prepareDispatchWorktree, type WorktreeOptions } from './gitWorktree'
+import { prepareDispatchWorktree, type DispatchWorktree, type WorktreeOptions } from './gitWorktree'
 import { herdrWorkspaceLabel } from './herdrWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
 import { hasPotetoMode, withPotetoMode } from './pstackSkill'
@@ -72,8 +73,8 @@ export interface DispatchOptions extends AgentLaunchOptions {
   /** Claude Code の設定ディレクトリ。ここと作業ディレクトリの設定で pstack が
    * 使えると分かれば、依頼文を /pstack:poteto-mode で始める。省略時は付けない。 */
   readonly claudeConfigDir?: string
-  /** 作業ディレクトリが git リポジトリなら、専用の worktree で起動する
-   * (gitWorktree.ts)。省略時は作業ディレクトリをそのまま使う。 */
+  /** 作業ディレクトリ(追加の作業ディレクトリも)が git リポジトリなら、専用の
+   * worktree で起動する(gitWorktree.ts)。省略時は各ディレクトリをそのまま使う。 */
   readonly worktree?: WorktreeOptions
 }
 
@@ -124,11 +125,7 @@ function defaultTaskPrompt(todo: Todo): string {
   return description ? `${todo.title}\n\n${description}` : todo.title
 }
 
-function buildTaskPrompt(todo: Todo, promptBody: string | undefined, potetoMode: boolean): string {
-  // A custom prompt gets {{title}}/{{description}} substitution; the default
-  // prompt is already the literal title/description, nothing to substitute.
-  const rawBody = promptBody !== undefined ? substitutePlaceholders(promptBody, todo) : defaultTaskPrompt(todo)
-  const prompt = potetoMode ? withPotetoMode(rawBody) : rawBody
+function assertTaskPromptSendable(prompt: string): void {
   if (prompt.length > MAX_TASK_PROMPT_LENGTH) {
     throw new BadRequestError('プロンプトが長すぎます')
   }
@@ -136,7 +133,23 @@ function buildTaskPrompt(todo: Todo, promptBody: string | undefined, potetoMode:
   // 分けて送る場合は本文だけが引数になるので、そちらも確かめる。
   const split = splitSlashCommand(prompt)
   if (split !== null) assertPromptTextSupported(split.body)
+}
+
+function buildTaskPrompt(todo: Todo, promptBody: string | undefined, potetoMode: boolean): string {
+  // A custom prompt gets {{title}}/{{description}} substitution; the default
+  // prompt is already the literal title/description, nothing to substitute.
+  const rawBody = promptBody !== undefined ? substitutePlaceholders(promptBody, todo) : defaultTaskPrompt(todo)
+  const prompt = potetoMode ? withPotetoMode(rawBody) : rawBody
+  assertTaskPromptSendable(prompt)
   return prompt
+}
+
+// 追加の作業ディレクトリを worktree に置き換えたとき、依頼文に書かれた元の
+// パスのまま作業しないよう対応表を末尾に足す(先頭のスラッシュコマンドは
+// 先頭のまま)。履歴(prompt_history)には残さない。
+function withDirectoryMap(prompt: string, originals: readonly string[], cwds: readonly string[]): string {
+  const lines = originals.map((original, i) => `- ${original} → ${cwds[i]}`)
+  return `${prompt}\n\n## 作業ディレクトリ\n依頼文に左側のパスが書かれていても、右側のパスで作業してください。\n${lines.join('\n')}`
 }
 
 function ensureDispatchable(todo: Todo | null, todoId: number): Todo {
@@ -164,6 +177,25 @@ function resolveWorkspacePath(todo: Todo, override: string | undefined): string 
     throw new BadRequestError('workspacePath を設定してください')
   }
   return path
+}
+
+// --add-dir に渡したディレクトリがまだ信頼されていないときのダイアログ。
+// 自動では承認しない(ユーザーが選んだディレクトリなので)。止まったまま
+// idle にならなければ、直し方を添えて失敗させる。
+const ADD_DIR_DIALOG_PATTERN = /Adding a new directory[\s\S]*Yes, add it/
+const ADD_DIR_UNTRUSTED_MESSAGE =
+  '追加の作業ディレクトリが Claude Code でまだ信頼されていないため、確認ダイアログで止まりました。' +
+  'そのディレクトリで一度 claude を起動して信頼してから、もう一度投入してください'
+
+async function agentNotIdleError(herdr: HerdrClient, paneId: string, agentName: string): Promise<ConflictError> {
+  let text = ''
+  try {
+    text = await herdr.readPane(paneId)
+  } catch (err) {
+    logger.warn('Could not read the pane of an agent that never became idle', { paneId, message: String(err) })
+  }
+  if (ADD_DIR_DIALOG_PATTERN.test(text)) return new ConflictError(ADD_DIR_UNTRUSTED_MESSAGE)
+  return new ConflictError(`${agentName} の起動を確認できませんでした`)
 }
 
 // Claude Code の信頼確認ダイアログ(実機で確認した文言):
@@ -221,7 +253,7 @@ async function waitForAgentIdle(
       trustHandled = await acceptTrustDialogIfShown(herdr, paneId)
     }
     if (Date.now() >= deadline) {
-      throw new ConflictError(`${agentName} の起動を確認できませんでした`)
+      throw await agentNotIdleError(herdr, paneId, agentName)
     }
     await sleep(pollIntervalMs)
   }
@@ -444,6 +476,56 @@ function resolveAndPersistModel(
   return model
 }
 
+// 追加の作業ディレクトリは --add-dir で渡すので、無いディレクトリは herdr を
+// 呼ぶ前に止める(エージェント側の扱いに任せない)。
+function assertDirectoriesExist(paths: readonly string[]): void {
+  for (const path of paths) {
+    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+      throw new BadRequestError(`追加の作業ディレクトリが見つかりません: ${path}`)
+    }
+  }
+}
+
+interface PreparedDirectories {
+  /** 渡した順の、実際に使うディレクトリ(worktree か元のまま)。 */
+  readonly cwds: readonly string[]
+  /** worktree を1つでも作った(または再利用した)か。 */
+  readonly usedWorktree: boolean
+  /** 今回作った worktree を新しい順に片付ける。例外は投げない。 */
+  discard(): Promise<void>
+}
+
+// 1つずつ順に用意する: 同じリポジトリの2つ目以降は、1つ目が作った worktree
+// を再利用する(gitWorktree.ts)。途中で失敗したら、それまでに作った分を片付ける。
+async function prepareDirectories(
+  options: WorktreeOptions | undefined,
+  paths: readonly string[],
+  todoId: number
+): Promise<PreparedDirectories> {
+  const worktrees: DispatchWorktree[] = []
+  const discard = async () => {
+    for (const worktree of [...worktrees].reverse()) await worktree.discard()
+  }
+  const cwds: string[] = []
+  try {
+    for (const path of paths) {
+      const worktree = options ? await prepareDispatchWorktree(options, path, todoId) : null
+      if (worktree !== null) worktrees.push(worktree)
+      cwds.push(worktree?.cwd ?? path)
+    }
+  } catch (err) {
+    await discard()
+    throw err
+  }
+  return { cwds, usedWorktree: worktrees.length > 0, discard }
+}
+
+// herdr はコマンド行を生きたシェルに打ち込む(runInPane)ので、パスは必ず
+// POSIX の単一引用符で囲む。中の ' は '\'' に置き換える。
+export function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`
+}
+
 // Model values only ever reach here after assertAllowedModel has checked
 // them against the configured allowlist (see resolveAndPersistModel) — and
 // every entry in that allowlist is itself shape-checked as a plain
@@ -457,14 +539,20 @@ function resolveAndPersistModel(
 // NOT shell-argv-safe the way exec()'s array arguments are).
 // CODEX_MODEL is the one exception to "model becomes --model": it swaps the
 // binary itself, launching Codex with its own configured default model.
+// addDirs は最後に付ける。Claude Code の --add-dir は可変長(続く引数を全部
+// 取る)、Codex の --add-dir は1つずつ(codex 0.160 の --help で確認)。
 export function buildAgentCommand(
   options: Pick<DispatchOptions, 'claudeBin' | 'codexBin'>,
-  model: string | null
+  model: string | null,
+  addDirs: readonly string[] = []
 ): string {
+  const quoted = addDirs.map(shellQuote)
   if (model === CODEX_MODEL) {
-    return options.codexBin ?? CODEX_MODEL
+    const codex = options.codexBin ?? CODEX_MODEL
+    return [codex, ...quoted.map((dir) => `--add-dir ${dir}`)].join(' ')
   }
-  return model === null ? options.claudeBin : `${options.claudeBin} --model ${model}`
+  const claude = model === null ? options.claudeBin : `${options.claudeBin} --model ${model}`
+  return quoted.length > 0 ? `${claude} --add-dir ${quoted.join(' ')}` : claude
 }
 
 async function dispatchTodoOnce(
@@ -491,16 +579,24 @@ async function dispatchTodoOnce(
     options.claudeConfigDir !== undefined &&
     hasPotetoMode(options.claudeConfigDir, workspacePath)
   const taskPrompt = buildTaskPrompt(todo, options.promptBody, potetoMode)
+  // 作業ディレクトリを上書きした場合も、整え直した保存値(todoRepo.ts)を読む。
+  const additionalPaths = todoRepo.getById(db, todoId)?.additionalWorkspacePaths ?? []
+  assertDirectoriesExist(additionalPaths)
 
   await herdr.assertDispatchCompatible?.()
-  const worktree = options.worktree
-    ? await prepareDispatchWorktree(options.worktree, workspacePath, todoId)
-    : null
+  const originals = [workspacePath, ...additionalPaths]
+  const directories = await prepareDirectories(options.worktree, originals, todoId)
+  const [cwd = workspacePath, ...addDirs] = directories.cwds
+  let finalPrompt = taskPrompt
   let workspace: CreatedWorkspace
   try {
-    workspace = await createLoggedWorkspace(herdr, todoId, herdrWorkspaceLabel(todo), worktree?.cwd ?? workspacePath)
+    if (additionalPaths.length > 0 && directories.usedWorktree) {
+      finalPrompt = withDirectoryMap(taskPrompt, originals, directories.cwds)
+      assertTaskPromptSendable(finalPrompt)
+    }
+    workspace = await createLoggedWorkspace(herdr, todoId, herdrWorkspaceLabel(todo), cwd)
   } catch (err) {
-    await worktree?.discard()
+    await directories.discard()
     throw err
   }
 
@@ -523,15 +619,15 @@ async function dispatchTodoOnce(
     promptDelivered = await launchAgentSession(
       herdr,
       workspace,
-      buildAgentCommand(options, model),
+      buildAgentCommand(options, model, addDirs),
       model === CODEX_MODEL ? 'Codex' : 'Claude Code',
-      taskPrompt,
+      finalPrompt,
       todoId,
       { ...options, typeSlashCommand: model !== CODEX_MODEL }
     )
   } catch (err) {
     await rollbackDispatch(db, herdr, todoId, workspace.workspaceId, err)
-    await worktree?.discard()
+    await directories.discard()
     throw err
   }
 
@@ -543,7 +639,7 @@ async function dispatchTodoOnce(
   // is: this is a path herdr actually ran in, not merely one that was typed
   // into a form. workspacePath is already resolved (override applied) and
   // guaranteed non-empty by resolveWorkspacePath above.
-  workspacePathHistoryRepo.recordUse(db, workspacePath)
+  for (const path of originals) workspacePathHistoryRepo.recordUse(db, path)
 
   const dispatched = todoRepo.getById(db, todoId)
   if (!dispatched) {

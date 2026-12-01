@@ -832,6 +832,20 @@ describe('POST /api/todos/:id/dispatch', () => {
       expect(todoRepo.getById(deps.db, todo.id)?.workspacePath).toBe('/tmp/stored')
     })
 
+    test('returns 400 for a workspacePath override with a control character, without calling herdr', async () => {
+      const { app, deps } = createTestApp()
+      const todo = todoRepo.create(deps.db, { title: 'x', workspacePath: '/tmp/stored' })
+
+      const res = await app.request(`/api/todos/${todo.id}/dispatch`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ workspacePath: '/tmp/a\nb' }),
+      })
+
+      expect(res.status).toBe(400)
+      expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([])
+    })
+
   })
 
   describe('model in the dispatch request body', () => {
@@ -1301,5 +1315,55 @@ describe('todo schedule (scheduledStart / scheduledEnd)', () => {
     )
     expect(data.dueDate).toBe('2026-11-05')
     expect(data.scheduledStart).toBe('2026-10-30T10:00')
+  })
+})
+
+describe('additionalWorkspacePaths over the API', () => {
+  const json = { 'content-type': 'application/json' }
+  const post = (app: ReturnType<typeof createTestApp>['app'], body: object) =>
+    app.request('/api/todos', { method: 'POST', headers: json, body: JSON.stringify({ title: 'x', workspacePath: '/p', ...body }) })
+  const patch = (app: ReturnType<typeof createTestApp>['app'], id: number, body: object) =>
+    app.request(`/api/todos/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify(body) })
+
+  test('stores trimmed absolute paths, dropping blank entries', async () => {
+    const { app } = createTestApp()
+    const res = await post(app, { additionalWorkspacePaths: ['  /a  ', '', '   ', '/b'] })
+    expect(res.status).toBe(201)
+    expect((await readJson(res)).data.additionalWorkspacePaths).toEqual(['/a', '/b'])
+  })
+
+  test.each([
+    ['a relative path', 'a/b'],
+    ['a newline', '/a\nb'],
+    ['an escape sequence', '/a\u001b[31m'],
+    ['a C1 control character', '/a\u009bb'],
+    ['an overlong path', `/${'x'.repeat(500)}`],
+  ])('rejects %s', async (_label, path) => {
+    const { app } = createTestApp()
+    expect((await post(app, { additionalWorkspacePaths: [path] })).status).toBe(400)
+  })
+
+  test('accepts at most 10 directories, not counting blank entries', async () => {
+    const { app } = createTestApp()
+    const ten = Array.from({ length: 10 }, (_, i) => `/d${i}`)
+    expect((await post(app, { additionalWorkspacePaths: [...ten, ''] })).status).toBe(201)
+    expect((await post(app, { additionalWorkspacePaths: [...ten, '/d10'] })).status).toBe(400)
+  })
+
+  test('a PATCH that omits it leaves it unchanged; [] clears it', async () => {
+    const { app } = createTestApp()
+    const created = await readJson(await post(app, { additionalWorkspacePaths: ['/a'] }))
+    const id = created.data.id
+    expect((await readJson(await patch(app, id, { title: 'y' }))).data.additionalWorkspacePaths).toEqual(['/a'])
+    expect((await readJson(await patch(app, id, { additionalWorkspacePaths: [] }))).data.additionalWorkspacePaths).toEqual([])
+  })
+
+  test('rejects control characters in workspacePath as well', async () => {
+    const { app } = createTestApp()
+    expect((await post(app, { workspacePath: '/a\nb' })).status).toBe(400)
+    // 前後の改行は trim で落ちるだけ(今まで通り)
+    const res = await post(app, { workspacePath: '/a\n' })
+    expect(res.status).toBe(201)
+    expect((await readJson(res)).data.workspacePath).toBe('/a')
   })
 })

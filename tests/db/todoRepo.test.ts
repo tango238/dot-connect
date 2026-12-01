@@ -327,3 +327,37 @@ describe('todoRepo schedule', () => {
     expect(todo.scheduledEnd).toBeNull()
   })
 })
+
+describe('todoRepo additionalWorkspacePaths', () => {
+  test('defaults to an empty list', () => {
+    expect(todoRepo.create(db, { title: 't', workspacePath: '/p' }).additionalWorkspacePaths).toEqual([])
+  })
+
+  test('create trims, drops blanks and duplicates (ignoring a trailing slash), and never keeps the primary', () => {
+    const todo = todoRepo.create(db, {
+      title: 't',
+      workspacePath: '/repo/app/',
+      additionalWorkspacePaths: [' /repo/lib ', '', '  ', '/repo/lib/', '/repo/app', '/repo/docs'],
+    })
+    expect(todo.additionalWorkspacePaths).toEqual(['/repo/lib', '/repo/docs'])
+  })
+
+  test('stays empty whenever the primary is null', () => {
+    expect(todoRepo.create(db, { title: 't', additionalWorkspacePaths: ['/a'] }).additionalWorkspacePaths).toEqual([])
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/p', additionalWorkspacePaths: ['/a'] })
+    expect(todoRepo.update(db, todo.id, { workspacePath: null })?.additionalWorkspacePaths).toEqual([])
+    expect(todoRepo.update(db, todo.id, { additionalWorkspacePaths: ['/b'] })?.additionalWorkspacePaths).toEqual([])
+  })
+
+  test('an update that omits it leaves it; [] clears it; a new list is normalized too', () => {
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/p', additionalWorkspacePaths: ['/a'] })
+    expect(todoRepo.update(db, todo.id, { title: 'u' })?.additionalWorkspacePaths).toEqual(['/a'])
+    expect(todoRepo.update(db, todo.id, { additionalWorkspacePaths: ['/b/', '/b', '/p/'] })?.additionalWorkspacePaths).toEqual(['/b/'])
+    expect(todoRepo.update(db, todo.id, { additionalWorkspacePaths: [] })?.additionalWorkspacePaths).toEqual([])
+  })
+
+  test('changing only the primary drops it from the stored list', () => {
+    const todo = todoRepo.create(db, { title: 't', workspacePath: '/p', additionalWorkspacePaths: ['/a', '/b'] })
+    expect(todoRepo.update(db, todo.id, { workspacePath: '/a/' })?.additionalWorkspacePaths).toEqual(['/b'])
+  })
+})

@@ -12,6 +12,7 @@ import { shouldWarnAboutDelivery } from './lib/dispatchResult.js'
 import { buildModelDispatchPatch, needsModelResetBeforeDispatch } from './lib/modelPatch.js'
 import { buildModelSelectChoices, resolveModelSelectValue } from './lib/modelOptions.js'
 import { renderPromptPreview } from './lib/promptPreview.js'
+import { workspacePathListHtml } from './lib/todoFormFields.js'
 import { appendAtEnd, defaultPromptText, insertAtCursor, resolveInsertionPoint, truncatePreview } from './lib/promptText.js'
 import { isSettingsDialogOpen } from './settingsDialog.js'
 import { isSnippetManagerOpen, openSnippetManager } from './snippetManager.js'
@@ -83,6 +84,18 @@ function historyPanel() {
     </div>
     ${items}
   </div>`
+}
+
+// 追加の作業ディレクトリはここでは変えない(TODO の編集で変える)。投入前に
+// 全部のディレクトリが見えるよう、読むだけで出す。
+function additionalWorkspacesBlock() {
+  const paths = dialogTodo.additionalWorkspacePaths ?? []
+  if (paths.length === 0) return ''
+  return `<div class="form-field">
+      <label>追加の作業ディレクトリ(--add-dir)</label>
+      <div>${workspacePathListHtml(paths)}</div>
+      <p class="field-hint">変更は TODO の編集から。git リポジトリなら作業ディレクトリと同じく worktree で開きます。</p>
+    </div>`
 }
 
 function workspaceHistoryPanel() {
@@ -195,6 +208,7 @@ function renderDialog() {
       </div>
     </div>
     ${workspaceHistoryPanel()}
+    ${additionalWorkspacesBlock()}
     <div class="form-field">
       <label for="prompt-model-select">モデル(任意)</label>
       <select id="prompt-model-select">${modelSelectOptions(modelValue)}</select>

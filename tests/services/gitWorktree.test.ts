@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDatabase } from '../../src/db/database'
+import * as promptHistoryRepo from '../../src/db/promptHistoryRepo'
 import * as todoRepo from '../../src/db/todoRepo'
 import { spawnExec } from '../../src/herdr/exec'
 import type { HerdrClient } from '../../src/herdr/herdrClient'
@@ -147,20 +148,23 @@ describe('prepareDispatchWorktree', () => {
 
 function fakeHerdr(failRun: boolean) {
   const cwds: string[] = []
+  const commands: string[] = []
+  // sendText(スラッシュコマンドの打ち込み)と submitPrompt を届いた順に
+  const typed: string[] = []
   let sent = false
   const ids = { workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' }
   const client: HerdrClient = {
     async snapshot() { return { panes: [{ ...ids, agentStatus: sent ? 'working' : 'idle' }] } },
     async createWorkspace({ cwd }) { cwds.push(cwd); return ids },
-    async runInPane() { if (failRun) throw new Error('pane run failed') },
-    async submitPrompt() { sent = true },
+    async runInPane(_paneId, command) { commands.push(command); if (failRun) throw new Error('pane run failed') },
+    async submitPrompt(_paneId, text) { typed.push(text); sent = true },
     async sendKeys() {},
-    async sendText() {},
+    async sendText(_paneId, text) { typed.push(text) },
     async readPane() { return '' },
     async focusTab() {},
     async closeWorkspace() {},
   }
-  return { client, cwds }
+  return { client, cwds, commands, typed }
 }
 
 describe('dispatchTodo with a worktree', () => {
@@ -179,6 +183,9 @@ describe('dispatchTodo with a worktree', () => {
     const result = await run(herdr.client, db, todo.id)
     expect(herdr.cwds[0]!.startsWith(root)).toBe(true)
     expect(result.workspacePath).toBe(repo)
+    // 追加の作業ディレクトリが無ければ依頼文もコマンドも今まで通り
+    expect(herdr.typed).toEqual(['t'])
+    expect(herdr.commands).toEqual(['claude'])
   })
 
   test('discards the new worktree when the agent fails to start', async () => {
@@ -187,6 +194,110 @@ describe('dispatchTodo with a worktree', () => {
     const herdr = fakeHerdr(true)
     await expect(run(herdr.client, db, todo.id)).rejects.toThrow('pane run failed')
     expect(existsSync(herdr.cwds[0]!)).toBe(false)
+    expect(await git(repo, 'branch', '--list', 'dc/*')).toBe('')
+  })
+})
+
+describe('dispatchTodo with additional directories and worktrees', () => {
+  const run = (client: HerdrClient, db: ReturnType<typeof createDatabase>, todoId: number, promptBody?: string) =>
+    dispatchTodo(db, client, todoId, {
+      claudeBin: 'claude',
+      worktree: { exec: spawnExec, root },
+      sleep: async () => undefined,
+      settleMs: 0,
+      deliveryConfirmTimeoutMs: 0,
+      promptBody,
+    })
+
+  async function worktreeCount(dir: string): Promise<number> {
+    return (await git(dir, 'worktree', 'list', '--porcelain')).split('\n').filter((l) => l.startsWith('worktree ')).length
+  }
+
+  // origin まで届いた2つ目のリポジトリ
+  async function secondRepo(): Promise<string> {
+    const otherOrigin = join(tmp, 'origin2.git')
+    const repo2 = join(tmp, 'repo2')
+    await git(tmp, 'init', '-q', '--bare', '-b', 'main', otherOrigin)
+    await git(tmp, 'init', '-q', '-b', 'main', repo2)
+    await git(repo2, 'remote', 'add', 'origin', otherOrigin)
+    await commitFile(repo2, 'b.txt')
+    await git(repo2, 'push', '-q', 'origin', 'main')
+    return repo2
+  }
+
+  test('sibling subdirectories of one repo share a single worktree; a plain directory is used as is', async () => {
+    mkdirSync(join(repo, 'sub2'))
+    await commitFile(repo, join('sub2', 'c.txt'))
+    await git(repo, 'push', '-q', 'origin', 'staging')
+    const plain = join(tmp, 'plain')
+    mkdirSync(plain)
+    const db = createDatabase(':memory:')
+    const todo = todoRepo.create(db, {
+      title: 't',
+      workspacePath: join(repo, 'sub'),
+      additionalWorkspacePaths: [join(repo, 'sub2'), plain],
+    })
+    const herdr = fakeHerdr(false)
+    await run(herdr.client, db, todo.id, '/pstack:poteto-mode 直す')
+
+    expect(await worktreeCount(repo)).toBe(2)
+    const worktree = join(herdr.cwds[0]!, '..')
+    expect(herdr.cwds[0]).toBe(join(worktree, 'sub') + '/')
+    expect(herdr.commands).toEqual([`claude --add-dir '${join(worktree, 'sub2')}/' '${plain}'`])
+    expect(existsSync(join(worktree, 'sub2', 'c.txt'))).toBe(true)
+
+    // スラッシュコマンドは先頭のまま、対応表は末尾
+    expect(herdr.typed[0]).toBe('/pstack:poteto-mode ')
+    const body = herdr.typed[1]!
+    expect(body.startsWith('直す\n\n## 作業ディレクトリ\n')).toBe(true)
+    expect(body).toContain(`- ${join(repo, 'sub')} → ${join(worktree, 'sub')}/`)
+    expect(body).toContain(`- ${join(repo, 'sub2')} → ${join(worktree, 'sub2')}/`)
+    expect(body).toContain(`- ${plain} → ${plain}`)
+    // 履歴にはユーザーの依頼文だけ
+    expect(promptHistoryRepo.listAll(db).map((h) => h.body)).toEqual(['/pstack:poteto-mode 直す'])
+  })
+
+  test('the repository root and its subdirectory share a single worktree', async () => {
+    const db = createDatabase(':memory:')
+    const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [join(repo, 'sub')] })
+    const herdr = fakeHerdr(false)
+    await run(herdr.client, db, todo.id)
+    expect(await worktreeCount(repo)).toBe(2)
+    expect(herdr.commands).toEqual([`claude --add-dir '${join(herdr.cwds[0]!, 'sub')}/'`])
+  })
+
+  test('discards every new worktree, newest first, when the agent fails to start', async () => {
+    const repo2 = await secondRepo()
+    const db = createDatabase(':memory:')
+    const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [repo2] })
+    const herdr = fakeHerdr(true)
+    await expect(run(herdr.client, db, todo.id)).rejects.toThrow('pane run failed')
+    expect(herdr.commands[0]).toContain('--add-dir')
+    for (const dir of [repo, repo2]) {
+      expect(await worktreeCount(dir)).toBe(1)
+      expect(await git(dir, 'branch', '--list', 'dc/*')).toBe('')
+    }
+  })
+
+  test('discards the worktrees already made when a later directory cannot be prepared, before herdr', async () => {
+    const repo2 = await secondRepo()
+    rmSync(join(tmp, 'origin2.git'), { recursive: true })
+    const db = createDatabase(':memory:')
+    const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [repo2] })
+    const herdr = fakeHerdr(false)
+    await expect(run(herdr.client, db, todo.id)).rejects.toThrow('worktree を用意できませんでした')
+    expect(herdr.cwds).toEqual([])
+    expect(await worktreeCount(repo)).toBe(1)
+    expect(await git(repo, 'branch', '--list', 'dc/*')).toBe('')
+  })
+
+  test('rejects a prompt that only the directory map pushes past the cap, discarding the worktree', async () => {
+    const db = createDatabase(':memory:')
+    const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [join(repo, 'sub')] })
+    const herdr = fakeHerdr(false)
+    await expect(run(herdr.client, db, todo.id, 'x'.repeat(7990))).rejects.toThrow('プロンプトが長すぎます')
+    expect(herdr.cwds).toEqual([])
+    expect(await worktreeCount(repo)).toBe(1)
     expect(await git(repo, 'branch', '--list', 'dc/*')).toBe('')
   })
 })

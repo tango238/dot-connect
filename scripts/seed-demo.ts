@@ -59,6 +59,7 @@ interface DemoTodo {
   // スクリーンショット用に、今日の日付で登録する。
   readonly schedule?: readonly [string, string]
   readonly workspace?: string
+  readonly extraWorkspaces?: readonly string[]
   readonly model?: string
   readonly comments?: readonly string[]
   readonly done?: boolean
@@ -73,7 +74,7 @@ const TODOS: readonly DemoTodo[] = [
   { title: '注文APIのタイムアウト時に再試行する', description: '冪等キーを付けて最大3回まで再試行。失敗時はユーザーに再操作を促す。', milestone: 'checkout', urgency: 5, importance: 5, due: 7, schedule: ['14:00', '16:00'], workspace: 'my-api', model: 'opus' },
   { title: '決済失敗時のエラーメッセージを見直す', milestone: 'checkout', urgency: 2, importance: 3, due: 14, workspace: 'my-app' },
   { title: '注文確認メールのテンプレートを更新する', milestone: 'checkout', due: 18, workspace: 'my-api', model: 'codex' },
-  { title: 'テストをシャード分割して並列実行する', milestone: 'ci', urgency: 5, importance: 3, due: 0, schedule: ['16:30', '17:30'], workspace: 'my-infra', model: 'sonnet', comments: ['4シャードで 12分 → 4分に短縮できた。'] },
+  { title: 'テストをシャード分割して並列実行する', milestone: 'ci', urgency: 5, importance: 3, due: 0, schedule: ['16:30', '17:30'], workspace: 'my-infra', extraWorkspaces: ['my-api'], model: 'sonnet', comments: ['4シャードで 12分 → 4分に短縮できた。'] },
   { title: '依存パッケージのキャッシュキーを見直す', milestone: 'ci', workspace: 'my-infra', done: true },
   { title: 'flaky なE2Eテストを隔離する', milestone: 'ci', workspace: 'my-infra', done: true },
   { title: 'READMEのセットアップ手順を更新する', urgency: 2, importance: 2, workspace: 'my-app' },
@@ -115,6 +116,7 @@ async function seedTodo(todo: DemoTodo, milestoneIds: Map<MilestoneKey, number>)
     scheduledStart: todo.schedule === undefined ? null : `${isoDate(0)}T${todo.schedule[0]}`,
     scheduledEnd: todo.schedule === undefined ? null : `${isoDate(0)}T${todo.schedule[1]}`,
     workspacePath: todo.workspace === undefined ? null : `${WORKSPACE_ROOT}/${todo.workspace}`,
+    additionalWorkspacePaths: (todo.extraWorkspaces ?? []).map((name) => `${WORKSPACE_ROOT}/${name}`),
     model: todo.model ?? null,
   })
   for (const body of todo.comments ?? []) {

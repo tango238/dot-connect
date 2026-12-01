@@ -85,6 +85,10 @@ export function detailRows(todo, timeZone, today) {
   if (todo.workspacePath) {
     rows.push({ group: DISPATCH, label: '作業ディレクトリ', value: todo.workspacePath, mono: true })
   }
+  // 1行に1つ(dd.mono は改行をそのまま見せる)。
+  if (todo.additionalWorkspacePaths?.length) {
+    rows.push({ group: DISPATCH, label: '追加の作業ディレクトリ', value: todo.additionalWorkspacePaths.join('\n'), mono: true })
+  }
   const model = modelBadge(todo.model)
   if (model) rows.push({ group: DISPATCH, label: 'モデル', value: model.label, mono: true })
   for (const [label, value] of [

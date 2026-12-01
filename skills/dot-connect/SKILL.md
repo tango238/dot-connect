@@ -116,6 +116,8 @@ description: 依頼文・要件・メモを読んで作業を複数のTODOに分
    `update_todo` / `PATCH /api/todos/<id>` に `{"milestoneId": <id>}` を渡す。
 
 - MCP: `create_todo` に `title` `description` `model` `workspacePath`(必要なら `milestoneId`)を渡す。
+  作業が複数のリポジトリ・ディレクトリにまたがるなら、主となる1つを `workspacePath` に、残りを
+  `additionalWorkspacePaths`(絶対パスの配列、10個まで。投入時に `--add-dir` で渡る)に入れる。
   依頼文に締切があれば `dueDate`(YYYY-MM-DD)、「10時から12時にやる」のように取り組む時間帯が
   あれば `scheduledStart` / `scheduledEnd`(`YYYY-MM-DDTHH:MM`、必ずペア・同じ日)も渡す。
 - API:

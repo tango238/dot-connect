@@ -78,8 +78,8 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
 
 ## 主な機能
 
-- **TODO**: 説明・緊急度/重要度・期日・予定(開始/終了時刻)・作業ディレクトリ・
-  モデルを持つTODOの管理。期限切れ/最近の更新での絞り込みと並び替え、詳細
+- **TODO**: 説明・緊急度/重要度・期日・予定(開始/終了時刻)・作業ディレクトリ
+  (と追加の作業ディレクトリ)・モデルを持つTODOの管理。期限切れ/最近の更新での絞り込みと並び替え、詳細
   ダイアログ(タイトルをクリック。期日は「編集」を開かなくても詳細の期限欄で
   選ぶとすぐ保存される。今週の一覧にある TODO の期日は空にできない。「herdr 投入」
   の「投入先」で自動 / herdr に投入 / 自分でやる を選ぶとこれもすぐ保存される)
@@ -138,7 +138,14 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
 「＋ 新規TODO」を押すとメニューが開き、いずれかを選ぶ。
 
 - **1件を入力して登録**: 従来のフォーム。タイトル・説明・マイルストーン・
-  緊急度・重要度・期日・作業ディレクトリ・モデルを入力して1件作る。
+  緊急度・重要度・期日・作業ディレクトリ・モデルを入力して1件作る。作業が
+  複数のディレクトリにまたがるなら、作業ディレクトリの下の「追加の作業
+  ディレクトリ」に1行に1つ書く(登録済みの作業ディレクトリから足すこともできる)。
+  投入時は作業ディレクトリで起動し、追加の分は Claude Code / Codex に
+  `--add-dir` で渡す。投入ダイアログと自動投入の確認にも全部並ぶ。
+  追加のディレクトリが Claude Code でまだ信頼されていないと起動時の確認で
+  止まるので、そのディレクトリで一度 `claude` を起動して信頼しておく
+  (止まったときは投入が失敗し、その旨を表示する)
 - **GitHub Issue から取り込み**: リポジトリを `owner/repo` か GitHub の URL
   (リポジトリ・Issue・ファイルのどれでもよい)で指定し、「一覧を取得」で
   `gh issue list` の結果(状態 Open/Closed/すべて、`gh` の検索構文で絞り込み可、
@@ -194,6 +201,11 @@ TODO 専用の worktree でエージェント(Claude Code / Codex)を起動す�
   入らない
 - git リポジトリでない作業ディレクトリは、そのまま使う。Grill は worktree を
   使わない
+- 追加の作業ディレクトリも、作業ディレクトリの次に1つずつ同じ手順で用意する。
+  同じリポジトリのディレクトリ同士は1つの worktree を共有する(その中の同じ
+  場所を渡す)。worktree を使ったときは、依頼文の末尾に「元のパス → 作業する
+  パス」の対応表を付けて送る(プロンプト履歴には残さない)。どれかの用意や
+  起動に失敗したら、今回作った worktree を新しい順に片付ける
 
 ### スケジュール(1日の予定)
 
@@ -522,9 +534,9 @@ claude mcp add dot-connect \
 
 ### 利用可能なツール
 
-- TODO: `list_todos`(status/milestoneIdで絞り込み、各TODOに`workspacePath`と
-  `model`を含む)、`create_todo`、`update_todo`(title/description/
-  milestoneId/dueDate/scheduledStart/scheduledEnd/workspacePath/model)、
+- TODO: `list_todos`(status/milestoneIdで絞り込み、各TODOに`workspacePath`・
+  `additionalWorkspacePaths`・`model`を含む)、`create_todo`、`update_todo`(title/description/
+  milestoneId/dueDate/scheduledStart/scheduledEnd/workspacePath/additionalWorkspacePaths/model)、
   `complete_todo`、`reopen_todo`、`delete_todo`
 - マイルストーン: `list_milestones`、`create_milestone`、`update_milestone`、
   `complete_milestone`(未完了TODOが残っていると件数つきでエラーになる)、
@@ -554,6 +566,12 @@ URLは`https://github.com/{owner}/{repo}/pull/{number}`に正規化して保存�
 が決まっているTODOはMCP経由の作成/更新時に設定しておくとよい。
 `update_todo`に`workspacePath: null`を指定すると設定済みの値をクリアできる
 (空文字/空白のみを指定した場合も同様にクリア扱いになる)。
+
+**`additionalWorkspacePaths`(投入時に`--add-dir`で一緒に渡す追加の作業ディレクトリ)**:
+絶対パスの配列(10個まで、空文字は無視)。`workspacePath`と同じパスや重複
+(末尾の`/`の違いを含む)は除かれ、`workspacePath`が無いと空になる。
+`update_todo`で省略すると変わらず、`[]`で空にする。投入時に存在しない
+ディレクトリがあると、herdr を呼ぶ前に投入が失敗する。
 
 **登録済みの作業ディレクトリ(`list_workspaces`など)**: `workspacePath`の
 入力補助のための名前付きリスト(`name`, `path`)。`todos.workspace_path`は
