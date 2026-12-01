@@ -1,3 +1,4 @@
+import { dirname } from 'node:path'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
 import { dispatchTodo } from '../services/dispatchService'
@@ -35,6 +36,7 @@ function dispatchTodoHandler(deps: AppDependencies) {
         workspacePath,
         model,
         allowedModels: deps.allowedModels,
+        claudeConfigDir: dirname(deps.claudeSkillsDir),
         settleMs: deps.dispatchSettleMs,
         deliveryConfirmTimeoutMs: deps.dispatchDeliveryConfirmTimeoutMs,
       })

@@ -11,6 +11,7 @@ import type { Todo } from '../types'
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
 import { herdrWorkspaceLabel } from './herdrWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
+import { hasPotetoMode, withPotetoMode } from './pstackSkill'
 import { assertWipAvailable } from './wipLimitService'
 
 const DEFAULT_AGENT_READY_TIMEOUT_MS = 15_000
@@ -64,6 +65,9 @@ export interface DispatchOptions extends AgentLaunchOptions {
    * DOT_CONNECT_ALLOWED_MODELS-extended) list instead of relying on that
    * default. */
   readonly allowedModels?: readonly string[]
+  /** Claude Code の設定ディレクトリ。ここと作業ディレクトリの設定で pstack が
+   * 使えると分かれば、依頼文を /pstack:poteto-mode で始める。省略時は付けない。 */
+  readonly claudeConfigDir?: string
 }
 
 /** A dispatched Todo, plus whether the task prompt was confirmed delivered
@@ -113,11 +117,11 @@ function defaultTaskPrompt(todo: Todo): string {
   return description ? `${todo.title}\n\n${description}` : todo.title
 }
 
-function buildTaskPrompt(todo: Todo, promptBody?: string): string {
+function buildTaskPrompt(todo: Todo, promptBody: string | undefined, potetoMode: boolean): string {
   // A custom prompt gets {{title}}/{{description}} substitution; the default
   // prompt is already the literal title/description, nothing to substitute.
   const rawBody = promptBody !== undefined ? substitutePlaceholders(promptBody, todo) : defaultTaskPrompt(todo)
-  const prompt = rawBody
+  const prompt = potetoMode ? withPotetoMode(rawBody) : rawBody
   if (prompt.length > MAX_TASK_PROMPT_LENGTH) {
     throw new BadRequestError('プロンプトが長すぎます')
   }
@@ -453,7 +457,11 @@ async function dispatchTodoOnce(
   // Built (and length-validated) before any herdr call: an oversized
   // placeholder expansion must fail loudly with no workspace ever created,
   // not after one's already been spun up.
-  const taskPrompt = buildTaskPrompt(todo, options.promptBody)
+  const potetoMode =
+    model !== CODEX_MODEL &&
+    options.claudeConfigDir !== undefined &&
+    hasPotetoMode(options.claudeConfigDir, workspacePath)
+  const taskPrompt = buildTaskPrompt(todo, options.promptBody, potetoMode)
 
   await herdr.assertDispatchCompatible?.()
   const workspace = await createLoggedWorkspace(herdr, todoId, herdrWorkspaceLabel(todo), workspacePath)
