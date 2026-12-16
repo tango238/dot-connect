@@ -1,4 +1,4 @@
-// カンバンの WIP 制限。有効にすると、herdr セッションを抱えた未完了TODOの数が
+// カンバンの WIP 制限。有効にすると、Rex セッションを抱えた未完了TODOの数が
 // 上限に達した時点で、それ以上の投入(dispatch)を断る。枠を空けるには TODO を
 // 完了にするか削除する。既定は無効で、無効なら従来どおり何件でも投入できる。
 
@@ -26,7 +26,7 @@ export function resolveWipLimit(db: Database): WipLimitSettings {
   return { enabled, limit: valid ? parsed : DEFAULT_WIP_LIMIT }
 }
 
-// WIP に数えるのは「herdr セッションに紐付いた未完了TODO」。サイドバーの
+// WIP に数えるのは「Rex セッションに紐付いた未完了TODO」。サイドバーの
 // 「管理中」件数(state.js の managedSessionCount)と同じ定義にしている。
 // 完了済みは、セッションが閉じきれずに残っていても数えない —— 完了が枠を
 // 空ける操作だから。

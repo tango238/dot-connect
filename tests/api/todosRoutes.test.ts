@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import * as todoRepo from '../../src/db/todoRepo'
 import * as milestoneRepo from '../../src/db/milestoneRepo'
 import * as weekQueueRepo from '../../src/db/weekQueueRepo'
-import { createTestApp, readJson, type FakeHerdrClient } from './testApp'
-import { herdrWorkspaceLabel } from '../../src/services/herdrWorkspaceLabel'
+import { createTestApp, readJson, type FakeRexClient } from './testApp'
+import { rexWorkspaceLabel } from '../../src/services/rexWorkspaceLabel'
 
 describe('GET /api/todos', () => {
   test('returns an empty array when there are no todos', async () => {
@@ -300,8 +300,8 @@ describe('PATCH /api/todos/:id', () => {
 
     expect((await patch({ dispatchMode: 'maybe' })).status).toBe(400)
 
-    const herdr = await readJson(await patch({ dispatchMode: 'herdr' }))
-    expect(herdr.data.dispatchMode).toBe('herdr')
+    const rex = await readJson(await patch({ dispatchMode: 'herdr' }))
+    expect(rex.data.dispatchMode).toBe('herdr')
     expect(weekQueueRepo.listEntries(deps.db, '2026-11-02')).toEqual([{ todoId: todo.id, dispatch: true }])
 
     // 自動に戻す: 作業ディレクトリも Grilled も無いので自分
@@ -309,7 +309,7 @@ describe('PATCH /api/todos/:id', () => {
     expect(auto.data.dispatchMode).toBeNull()
     expect(weekQueueRepo.listEntries(deps.db, '2026-11-02')).toEqual([{ todoId: todo.id, dispatch: false }])
 
-    // 自動のまま作業ディレクトリを付けると herdr
+    // 自動のまま作業ディレクトリを付けると rex
     await patch({ workspacePath: '/tmp/w' })
     expect(weekQueueRepo.listEntries(deps.db, '2026-11-02')).toEqual([{ todoId: todo.id, dispatch: true }])
 
@@ -592,7 +592,7 @@ describe('PATCH /api/todos/:id', () => {
   })
 })
 
-describe('POST /api/todos/:id/complete と herdr セッションの後片付け', () => {
+describe('POST /api/todos/:id/complete と Rex セッションの後片付け', () => {
   // 条件と失敗時の扱いの網羅は tests/services/todoCompletionService.test.ts。
   // ここではルートがそのサービスを通っていることだけを見る。
   function dispatchedTodo(deps: ReturnType<typeof createTestApp>['deps'], title: string) {
@@ -605,10 +605,10 @@ describe('POST /api/todos/:id/complete と herdr セッションの後片付け'
     return todo
   }
 
-  // 閉じる/閉じないの判断は herdr に問い合わせた実状態で決まる(保存された
+  // 閉じる/閉じないの判断は Rex に問い合わせた実状態で決まる(保存された
   // session_state ではない)ので、フェイクのスナップショットを差し替える。
   function livePane(deps: ReturnType<typeof createTestApp>['deps'], agentStatus: string) {
-    ;(deps.herdr as FakeHerdrClient).nextSnapshot = {
+    ;(deps.rex as FakeRexClient).nextSnapshot = {
       panes: [
         {
           paneId: 'w7:p1',
@@ -632,7 +632,7 @@ describe('POST /api/todos/:id/complete と herdr セッションの後片付け'
     expect(res.status).toBe(200)
     expect(body.data.status).toBe('done')
     expect(body.data.herdrWorkspaceId).toBeNull()
-    expect((deps.herdr as FakeHerdrClient).closeWorkspaceCalls).toEqual(['w7'])
+    expect((deps.rex as FakeRexClient).closeWorkspaceCalls).toEqual(['w7'])
   })
 
   test('実行中のセッションは閉じない', async () => {
@@ -646,7 +646,7 @@ describe('POST /api/todos/:id/complete と herdr セッションの後片付け'
     expect(res.status).toBe(200)
     expect(body.data.status).toBe('done')
     expect(body.data.herdrWorkspaceId).toBe('w7')
-    expect((deps.herdr as FakeHerdrClient).closeWorkspaceCalls).toEqual([])
+    expect((deps.rex as FakeRexClient).closeWorkspaceCalls).toEqual([])
   })
 })
 
@@ -689,7 +689,7 @@ describe('DELETE /api/todos/:id', () => {
 })
 
 describe('POST /api/todos/:id/dispatch', () => {
-  test('dispatches a todo via herdr and records session ids', async () => {
+  test('dispatches a todo via rex and records session ids', async () => {
     const { app, deps } = createTestApp()
     const todo = todoRepo.create(deps.db, { title: 'Fix bug', workspacePath: '/tmp/proj' })
 
@@ -708,7 +708,7 @@ describe('POST /api/todos/:id/dispatch', () => {
       dispatchPollIntervalMs: 1,
     })
     const todo = todoRepo.create(deps.db, { title: 'Fix bug', workspacePath: '/tmp/proj' })
-    ;(deps.herdr as FakeHerdrClient).autoConfirmDelivery = false
+    ;(deps.rex as FakeRexClient).autoConfirmDelivery = false
 
     const res = await app.request(`/api/todos/${todo.id}/dispatch`, { method: 'POST' })
     const body = await readJson(res)
@@ -716,7 +716,7 @@ describe('POST /api/todos/:id/dispatch', () => {
     expect(res.status).toBe(200)
     expect(body.data.promptDelivered).toBe(false)
     expect(body.data.sessionState).toBe('working')
-    expect((deps.herdr as FakeHerdrClient).closeWorkspaceCalls).toEqual([])
+    expect((deps.rex as FakeRexClient).closeWorkspaceCalls).toEqual([])
 
     const stored = todoRepo.getById(deps.db, todo.id)
     expect(stored?.sessionState).toBe('working')
@@ -737,7 +737,7 @@ describe('POST /api/todos/:id/dispatch', () => {
   })
 
   describe('workspacePath in the dispatch request body', () => {
-    test('an override is used for the herdr workspace and persisted onto the todo', async () => {
+    test('an override is used for the rex workspace and persisted onto the todo', async () => {
       const { app, deps } = createTestApp()
       const todo = todoRepo.create(deps.db, { title: 'x', workspacePath: '/tmp/old' })
 
@@ -750,8 +750,8 @@ describe('POST /api/todos/:id/dispatch', () => {
 
       expect(res.status).toBe(200)
       expect(body.data.workspacePath).toBe('/tmp/new')
-      expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([
-        { cwd: '/tmp/new', label: herdrWorkspaceLabel(todo) },
+      expect((deps.rex as FakeRexClient).createWorkspaceCalls).toEqual([
+        { cwd: '/tmp/new', label: rexWorkspaceLabel(todo) },
       ])
       expect(todoRepo.getById(deps.db, todo.id)?.workspacePath).toBe('/tmp/new')
     })
@@ -780,8 +780,8 @@ describe('POST /api/todos/:id/dispatch', () => {
 
       expect(res.status).toBe(200)
       expect(body.data.workspacePath).toBe('/tmp/stored')
-      expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([
-        { cwd: '/tmp/stored', label: herdrWorkspaceLabel(todo) },
+      expect((deps.rex as FakeRexClient).createWorkspaceCalls).toEqual([
+        { cwd: '/tmp/stored', label: rexWorkspaceLabel(todo) },
       ])
     })
 
@@ -813,9 +813,9 @@ describe('POST /api/todos/:id/dispatch', () => {
 
     // F6: dispatch's workspacePath override gets the same bound/absolute
     // check as create/update, so a relative or oversized override is
-    // rejected before herdr is ever called (rather than herdr failing later
+    // rejected before rex is ever called (rather than rex failing later
     // with an opaque 502 on a relative path).
-    test('returns 400 for a relative workspacePath override, without calling herdr', async () => {
+    test('returns 400 for a relative workspacePath override, without calling rex', async () => {
       const { app, deps } = createTestApp()
       const todo = todoRepo.create(deps.db, { title: 'x', workspacePath: '/tmp/stored' })
 
@@ -828,11 +828,11 @@ describe('POST /api/todos/:id/dispatch', () => {
 
       expect(res.status).toBe(400)
       expect(body.error).toContain('絶対パス')
-      expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([])
+      expect((deps.rex as FakeRexClient).createWorkspaceCalls).toEqual([])
       expect(todoRepo.getById(deps.db, todo.id)?.workspacePath).toBe('/tmp/stored')
     })
 
-    test('returns 400 for a workspacePath override with a control character, without calling herdr', async () => {
+    test('returns 400 for a workspacePath override with a control character, without calling rex', async () => {
       const { app, deps } = createTestApp()
       const todo = todoRepo.create(deps.db, { title: 'x', workspacePath: '/tmp/stored' })
 
@@ -843,7 +843,7 @@ describe('POST /api/todos/:id/dispatch', () => {
       })
 
       expect(res.status).toBe(400)
-      expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([])
+      expect((deps.rex as FakeRexClient).createWorkspaceCalls).toEqual([])
     })
 
   })
@@ -862,7 +862,7 @@ describe('POST /api/todos/:id/dispatch', () => {
 
       expect(res.status).toBe(200)
       expect(body.data.model).toBe('opus')
-      expect((deps.herdr as FakeHerdrClient).runInPaneCalls).toEqual([
+      expect((deps.rex as FakeRexClient).runInPaneCalls).toEqual([
         { paneId: 'w1:p1', command: 'claude --model opus' },
       ])
       expect(todoRepo.getById(deps.db, todo.id)?.model).toBe('opus')
@@ -877,7 +877,7 @@ describe('POST /api/todos/:id/dispatch', () => {
 
       expect(res.status).toBe(200)
       expect(body.data.model).toBe('sonnet')
-      expect((deps.herdr as FakeHerdrClient).runInPaneCalls).toEqual([
+      expect((deps.rex as FakeRexClient).runInPaneCalls).toEqual([
         { paneId: 'w1:p1', command: 'claude --model sonnet' },
       ])
     })
@@ -889,12 +889,12 @@ describe('POST /api/todos/:id/dispatch', () => {
       const res = await app.request(`/api/todos/${todo.id}/dispatch`, { method: 'POST' })
 
       expect(res.status).toBe(200)
-      expect((deps.herdr as FakeHerdrClient).runInPaneCalls).toEqual([
+      expect((deps.rex as FakeRexClient).runInPaneCalls).toEqual([
         { paneId: 'w1:p1', command: 'claude' },
       ])
     })
 
-    test('returns 400 for a model override not in the allowlist, without calling herdr', async () => {
+    test('returns 400 for a model override not in the allowlist, without calling rex', async () => {
       const { app, deps } = createTestApp()
       const todo = todoRepo.create(deps.db, { title: 'x', workspacePath: '/tmp' })
 
@@ -907,7 +907,7 @@ describe('POST /api/todos/:id/dispatch', () => {
 
       expect(res.status).toBe(400)
       expect(body.error).toContain('gpt-4')
-      expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([])
+      expect((deps.rex as FakeRexClient).createWorkspaceCalls).toEqual([])
     })
   })
 
@@ -920,7 +920,7 @@ describe('POST /api/todos/:id/dispatch', () => {
   test('returns 409 with a Japanese message when claude never reaches idle before the timeout', async () => {
     const { app, deps } = createTestApp()
     const todo = todoRepo.create(deps.db, { title: 'x', workspacePath: '/tmp/proj' })
-    ;(deps.herdr as FakeHerdrClient).nextSnapshot = {
+    ;(deps.rex as FakeRexClient).nextSnapshot = {
       panes: [{ paneId: 'w1:p1', tabId: 'w1:t1', workspaceId: 'w1', agentStatus: 'working' }],
     }
 
@@ -942,7 +942,7 @@ describe('POST /api/todos/:id/dispatch', () => {
     })
     expect(res.status).toBe(200)
 
-    const sentText = (deps.herdr as FakeHerdrClient).submitPromptCalls[0]?.text ?? ''
+    const sentText = (deps.rex as FakeRexClient).submitPromptCalls[0]?.text ?? ''
     expect(sentText).toContain('Custom instructions here')
   })
 
@@ -961,7 +961,7 @@ describe('POST /api/todos/:id/dispatch', () => {
     })
     expect(res.status).toBe(200)
 
-    const sentText = (deps.herdr as FakeHerdrClient).submitPromptCalls[0]?.text ?? ''
+    const sentText = (deps.rex as FakeRexClient).submitPromptCalls[0]?.text ?? ''
     expect(sentText).toContain('Title: Fix login. Details: SSO redirect loops forever.')
 
     const historyRes = await app.request('/api/prompts/history')
@@ -969,7 +969,7 @@ describe('POST /api/todos/:id/dispatch', () => {
     expect(historyBody.data[0].body).toBe('Title: {{title}}. Details: {{description}}.')
   })
 
-  test('returns 400 without calling herdr when placeholder expansion exceeds the length cap', async () => {
+  test('returns 400 without calling rex when placeholder expansion exceeds the length cap', async () => {
     const { app, deps } = createTestApp()
     const todo = todoRepo.create(deps.db, { title: 'a'.repeat(200), workspacePath: '/tmp/proj' })
     // 9-char template repeated 400x = 3600 chars (under the 4000-char raw
@@ -983,7 +983,7 @@ describe('POST /api/todos/:id/dispatch', () => {
     })
 
     expect(res.status).toBe(400)
-    expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([])
+    expect((deps.rex as FakeRexClient).createWorkspaceCalls).toEqual([])
   })
 
   test('records the custom prompt in history after a successful dispatch', async () => {
@@ -1050,7 +1050,7 @@ describe('POST /api/todos/:id/open-session', () => {
 
     const res = await app.request(`/api/todos/${todo.id}/open-session`, { method: 'POST' })
     expect(res.status).toBe(200)
-    expect((deps.herdr as FakeHerdrClient).focusTabCalls).toEqual(['w1:t1'])
+    expect((deps.rex as FakeRexClient).focusTabCalls).toEqual(['w1:t1'])
   })
 
   test('returns 404 when the todo has no session', async () => {

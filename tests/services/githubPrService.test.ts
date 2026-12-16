@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { ExecFn, ExecResult } from '../../src/herdr/exec'
+import type { ExecFn, ExecResult } from '../../src/rex/exec'
 import { createFetchPullRequest } from '../../src/services/githubPrService'
 
 const URL = 'https://github.com/o/r/pull/7'

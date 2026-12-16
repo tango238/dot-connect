@@ -40,7 +40,7 @@ describe('parseAllowedModels', () => {
 
   // F1: an allowlist entry sourced from DOT_CONNECT_ALLOWED_MODELS is
   // operator config, not compiled-in code, and it ends up interpolated
-  // verbatim into a command string typed into a live herdr pane
+  // verbatim into a command string typed into a live rex pane
   // (buildClaudeCommand in dispatchService.ts). A value containing shell
   // metacharacters would otherwise pass straight through split/trim/dedupe
   // and become "allowed" by construction, since assertAllowedModel only

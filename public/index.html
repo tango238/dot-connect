@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<title>dot-connect — TODO × マイルストーン × herdr</title>
+<title>dot-connect — TODO × マイルストーン × Rex</title>
 <script>
   // Applies the persisted sidebar collapsed state before first paint, so
   // there's no flash of the expanded sidebar on load. Kept as a tiny
@@ -113,12 +113,12 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .side-ms .ms-dot { width: 8px; height: 8px; border-radius: 3px; flex-shrink: 0; }
 .side-ms .ms-name { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side-ms .ms-pct { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
-.herdr-status {
+.rex-status {
   margin-top: auto; padding: 10px 12px; border: 1px solid var(--border);
   border-radius: var(--radius); font-size: 12px; color: var(--text-dim);
 }
-.herdr-status .hs-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 11.5px; }
-.herdr-status .hs-row + .hs-row { margin-top: 4px; }
+.rex-status .hs-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 11.5px; }
+.rex-status .hs-row + .hs-row { margin-top: 4px; }
 .hs-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--done-unread); animation: pulse 2.2s infinite; flex-shrink: 0; }
 .hs-pulse.disconnected { background: var(--blocked); animation: none; }
 @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
@@ -137,8 +137,8 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar-collapsed .side-sec,
 .sidebar-collapsed .hs-detail { display: none; }
 .sidebar-collapsed .nav-btn { justify-content: center; padding: 8px; width: 100%; }
-.sidebar-collapsed .herdr-status { display: flex; justify-content: center; padding: 10px 6px; }
-.sidebar-collapsed .herdr-status .hs-row + .hs-row { margin-top: 0; }
+.sidebar-collapsed .rex-status { display: flex; justify-content: center; padding: 10px 6px; }
+.sidebar-collapsed .rex-status .hs-row + .hs-row { margin-top: 0; }
 
 /* ---------- pomodoro timer (sidebar) ---------- */
 /* One-shot focus timer above the TODO nav item. Big blocky digits in the
@@ -766,7 +766,7 @@ h1 { font-size: 20px; font-weight: 700; }
 .queue-title:hover { color: var(--accent); }
 .queue-ready { font-size: 10.5px; font-weight: 700; color: var(--done-unread); border: 1px solid rgba(74,194,107,.4); border-radius: 8px; padding: 1px 7px; flex-shrink: 0; }
 .queue-wait { font-size: 10.5px; color: var(--text-faint); border: 1px dashed var(--border); border-radius: 8px; padding: 1px 7px; flex-shrink: 0; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* herdr / 自分 の印(表示だけ。切り替えは TODO 側)。 */
+/* rex / 自分 の印(表示だけ。切り替えは TODO 側)。 */
 .queue-mode { font-size: 10.5px; font-weight: 700; border-radius: 8px; padding: 1px 7px; flex-shrink: 0; }
 .queue-mode.herdr { color: var(--accent); border: 1px solid rgba(63,182,168,.4); }
 .queue-mode.self { color: var(--text-dim); border: 1px solid var(--border); }
@@ -994,14 +994,14 @@ h1 { font-size: 20px; font-weight: 700; }
   .logo { padding: 0 8px 0 0; }
   nav { flex-direction: row; }
   .nav-btn { padding: 6px 10px; white-space: nowrap; }
-  .side-sec, .herdr-status, .pomo, .wip, .wip-todos { display: none; }
+  .side-sec, .rex-status, .pomo, .wip, .wip-todos { display: none; }
   .wip-inline:not([hidden]) { display: flex; }
   .wip-todos-inline:not([hidden]) { display: flex; }
   .page { padding: 18px 14px 48px; }
   .todo { grid-template-columns: 26px 1fr; }
   .todo-actions { grid-column: 2; justify-content: flex-end; }
   /* The collapse toggle is desktop-only — mobile already collapses
-     side-sec/herdr-status above and lays the nav out horizontally, so
+     side-sec/rex-status above and lays the nav out horizontally, so
      there's nothing left to save space on. Force the collapsed rail
      styling back off in case the state was persisted from a desktop
      session before the window narrowed. */
@@ -1031,9 +1031,9 @@ h1 { font-size: 20px; font-weight: 700; }
       <div class="side-label">アクティブなマイルストーン</div>
       <div id="side-ms-list"></div>
     </div>
-    <div class="herdr-status" id="herdr-status">
-      <button type="button" class="btn btn-ghost hs-detail" id="herdr-compatibility-settings" title="Herdr のバージョンと対応状況">Herdr 設定</button>
-      <div class="hs-row"><div class="hs-pulse" id="hs-pulse"></div><span class="hs-detail"><strong>herdr</strong>&nbsp;<span id="hs-conn">確認中…</span></span></div>
+    <div class="rex-status" id="rex-status">
+      <button type="button" class="btn btn-ghost hs-detail" id="rex-compatibility-settings" title="Rex のバージョンと対応状況">Rex 設定</button>
+      <div class="hs-row"><div class="hs-pulse" id="hs-pulse"></div><span class="hs-detail"><strong>Rex</strong>&nbsp;<span id="hs-conn">確認中…</span></span></div>
       <div class="hs-row hs-detail"><span id="hs-count">0</span>&nbsp;件を dot-connect が管理中</div>
     </div>
   </aside>
@@ -1048,7 +1048,7 @@ h1 { font-size: 20px; font-weight: 700; }
       </div>
       <div class="wip wip-inline" role="meter" aria-label="WIP" aria-valuemin="0" hidden><span class="wip-cells"></span><span class="wip-label"></span></div>
       <div class="wip-todos wip-todos-inline" aria-label="WIP中のTODO" hidden></div>
-      <p class="page-sub">TODO は「目標に登録」で目標ページの「今週終わらせるタスク」へ(内容を詰めるなら先に「プロンプトを作成」→ Grilled)。作業ディレクトリがあるか Grilled 済みなら herdr、どちらも無ければ自分でやるタスクになり、詳細の「投入先」で明示もできます。herdr への投入は目標ページから(手動か自動投入)。完了は手動で確定します。</p>
+      <p class="page-sub">TODO は「目標に登録」で目標ページの「今週終わらせるタスク」へ(内容を詰めるなら先に「プロンプトを作成」→ Grilled)。作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分でやるタスクになり、詳細の「投入先」で明示もできます。Rex への投入は目標ページから(手動か自動投入)。完了は手動で確定します。</p>
       <div class="inline-form stacked" id="new-todo-form" hidden></div>
       <div class="filters" role="group" aria-label="フィルタ">
         <button class="chip" data-filter="recent" aria-pressed="true">最近の更新</button>
@@ -1152,7 +1152,7 @@ h1 { font-size: 20px; font-weight: 700; }
         <div class="queue-auto" id="queue-auto"></div>
         <div class="queue-list" id="queue-list"></div>
         <div class="queue-add" id="queue-add"></div>
-        <p class="field-hint">「目標を生成」で拾った TODO がここに並びます(期日の無い TODO には週末の期日が付きます)。↑↓ で実行順、期日欄で期日を変えられます。自動投入を有効にすると、空き枠(WIP可能数 − バッファ)がある間、上から順に herdr への投入を<strong>確認してから</strong>行います。候補になるのは「herdr」の印があり作業ディレクトリのある TODO だけです。各行の「herdr」「自分」の印は TODO 側で決まるもの(作業ディレクトリがあるか Grilled 済みなら herdr、どちらも無ければ自分。TODO 詳細の「投入先」で明示できます)で、「自分」の行は一覧に並んだまま投入の対象から外れます。</p>
+        <p class="field-hint">「目標を生成」で拾った TODO がここに並びます(期日の無い TODO には週末の期日が付きます)。↑↓ で実行順、期日欄で期日を変えられます。自動投入を有効にすると、空き枠(WIP可能数 − バッファ)がある間、上から順に Rex への投入を<strong>確認してから</strong>行います。候補になるのは「Rex」の印があり作業ディレクトリのある TODO だけです。各行の「Rex」「自分」の印は TODO 側で決まるもの(作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分。TODO 詳細の「投入先」で明示できます)で、「自分」の行は一覧に並んだまま投入の対象から外れます。</p>
       </section>
       <div id="report-analysis"></div>
     </section>

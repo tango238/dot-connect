@@ -2,7 +2,7 @@
 // 項目は 3 つのまとまりに分けて出す:
 //   内容       — タイトル・説明(新規フォームだけマイルストーン)
 //   優先度・日程 — 緊急度・重要度・期限 / 予定(日付・開始・終了)
-//   herdr 投入 — 作業ディレクトリ・モデル・追加の作業ディレクトリ
+//   Rex 投入 — 作業ディレクトリ・モデル・追加の作業ディレクトリ
 // 詳細ダイアログの閲覧側(todoDetail.js の detailRows)も同じ見出しで並べる
 // ので、「編集」を押しても項目の場所が変わらない。
 //
@@ -38,7 +38,7 @@ export function todoFormFieldIds(prefix) {
 
 export const SCHEDULE_HINT =
   'スケジュール画面の1日タイムラインに置く時間帯(期限とは別)。終了が空なら開始の1時間後、全部空なら予定なし。'
-export const WORKSPACE_HINT = 'herdr 投入時に必須。ここで設定しておくと投入ダイアログに引き継がれます。'
+export const WORKSPACE_HINT = 'Rex 投入時に必須。ここで設定しておくと投入ダイアログに引き継がれます。'
 export const ADDITIONAL_WORKSPACE_HINT =
   '1行に1つ(絶対パス)。投入時に --add-dir でエージェントに渡します。起動場所は上の作業ディレクトリです。'
 
@@ -126,7 +126,7 @@ export function todoFormFieldsHtml({ prefix, values, options, placeholders = {} 
     </div>`
   )
   const dispatch = section(
-    'herdr 投入',
+    'Rex 投入',
     `<div class="form-row">
       <div class="form-field grow">
         <label for="${id('ws')}">作業ディレクトリ(任意)</label>

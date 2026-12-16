@@ -1,16 +1,16 @@
 import { expect, test } from 'bun:test'
-import { createHerdrRoutes } from '../../src/api/herdrRoutes'
+import { createRexRoutes } from '../../src/api/rexRoutes'
 import { createTestApp, readJson } from './testApp'
-import { createHerdrCompatibilityMonitor } from '../../src/herdr/compatibility'
+import { createRexCompatibilityMonitor } from '../../src/rex/compatibility'
 
 test('compatibility endpoints expose a cached failure and manually recheck without agent actions', async () => {
   const { deps } = createTestApp()
   const calls: string[][] = []
-  const monitor = createHerdrCompatibilityMonitor(async cmd => {
+  const monitor = createRexCompatibilityMonitor(async cmd => {
     calls.push(cmd)
     throw Object.assign(new Error('missing'), { code: 'ENOENT' })
-  }, 'herdr')
-  const app = createHerdrRoutes({ ...deps, herdrCompatibility: monitor })
+  }, 'rex')
+  const app = createRexRoutes({ ...deps, rexCompatibility: monitor })
   for (let i = 0; i < 2; i++) {
     const result = await readJson(await app.request('/compatibility'))
     expect(result.data.status).toBe('missing')
@@ -19,5 +19,5 @@ test('compatibility endpoints expose a cached failure and manually recheck witho
   expect(calls).toHaveLength(1)
   const result = await readJson(await app.request('/compatibility/check', { method: 'POST' }))
   expect(result.data.status).toBe('missing')
-  expect(calls).toEqual([['herdr', '--version'], ['herdr', '--version']])
+  expect(calls).toEqual([['rex', 'version'], ['rex', 'version']])
 })

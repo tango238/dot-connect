@@ -19,7 +19,7 @@ export class ExecTimeoutError extends Error {
 }
 
 // Real process execution, isolated behind ExecFn so callers (and tests) can
-// inject a fake instead of spawning real processes. herdr/claude invocations
+// inject a fake instead of spawning real processes. rex/claude invocations
 // must always go through this seam — never call Bun.spawn directly elsewhere.
 export const spawnExec: ExecFn = async (cmd, options) => {
   const proc = Bun.spawn(cmd, { stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...options?.env } })

@@ -62,7 +62,7 @@ function updateTodoHandler(deps: AppDependencies) {
       if (updated === null) {
         return fail(c, 404, `Todo ${id} not found`)
       }
-      // herdr か自分かは TODO 側で決まる: 明示指定か作業ディレクトリが変わったら
+      // Rex か自分かは TODO 側で決まる: 明示指定か作業ディレクトリが変わったら
       // 週の一覧の印もそろえる。
       if (input.dispatchMode !== undefined || input.workspacePath !== undefined) {
         syncQueueDispatch(deps.db, updated)
@@ -76,9 +76,9 @@ function completeTodoHandler(deps: AppDependencies) {
   return async (c: Context) => {
     return handle(c, async () => {
       const { id } = parseOrThrow(idParamSchema, c.req.param())
-      // 完了と、その仕事のために開いた herdr ワークスペースの後片付けは
+      // 完了と、その仕事のために開いた Rex ワークスペースの後片付けは
       // ひとつの操作。条件と失敗時の扱いは todoCompletionService を参照。
-      const completed = await completeTodo(deps.db, deps.herdr, id)
+      const completed = await completeTodo(deps.db, deps.rex, id)
       if (completed === null) {
         return fail(c, 404, `Todo ${id} not found`)
       }
@@ -104,8 +104,8 @@ function deleteTodoHandler(deps: AppDependencies) {
   return async (c: Context) => {
     return handle(c, async () => {
       const { id } = parseOrThrow(idParamSchema, c.req.param())
-      // A live herdr session must be ended first (409 otherwise).
-      await assertNoLiveSession(deps.db, deps.herdr, id)
+      // A live rex session must be ended first (409 otherwise).
+      await assertNoLiveSession(deps.db, deps.rex, id)
       // Grill の一時ディレクトリも、行が消えると誰も消せなくなる。
       cleanupGrill(deps.db, id)
       // Before the row goes: ON DELETE CASCADE clears todo_attachments but

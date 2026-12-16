@@ -33,7 +33,7 @@ function sectionTitles(html) {
 describe('todoFormFieldsHtml', () => {
   test('renders the three sections in order, with every field id under the prefix', () => {
     const html = render()
-    expect(sectionTitles(html)).toEqual(['内容', '優先度・日程', 'herdr 投入'])
+    expect(sectionTitles(html)).toEqual(['内容', '優先度・日程', 'Rex 投入'])
     for (const suffix of Object.keys(TODO_FORM_FIELDS)) {
       if (suffix === 'ms') continue // マイルストーン欄は新規フォームだけ
       expect(html).toContain(`id="detail-edit-${suffix}"`)
@@ -60,7 +60,7 @@ describe('todoFormFieldsHtml', () => {
     })
     expect(html).toContain('id="new-todo-ms"')
     expect(html).toContain('<option value="7">ms</option>')
-    expect(sectionTitles(html)).toEqual(['内容', '優先度・日程', 'herdr 投入'])
+    expect(sectionTitles(html)).toEqual(['内容', '優先度・日程', 'Rex 投入'])
   })
 
   test('short fields share a row: 緊急度/重要度/期限 together, 作業ディレクトリ/モデル together', () => {

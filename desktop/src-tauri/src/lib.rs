@@ -95,8 +95,8 @@ fn maybe_import_db(app: &AppHandle, db_path: &Path) -> StartupResult<()> {
 
 // Finder / Dock から起動されたアプリが継承するのは launchd の最小 PATH
 // (/usr/bin:/bin:/usr/sbin:/sbin) で、ログインシェルの PATH ではない。
-// herdr や claude は /opt/homebrew/bin や ~/.local/bin にしか無いため、
-// そのままサイドカーに渡すと `which herdr` も spawn も失敗する。
+// claude や gh は /opt/homebrew/bin や ~/.local/bin にしか無いため、
+// そのままサイドカーに渡すと `which claude` も spawn も失敗する。
 // ログインシェルに PATH を問い合わせ、現在の PATH と既知の場所にマージして渡す。
 #[cfg(unix)]
 fn login_shell_path() -> Option<String> {

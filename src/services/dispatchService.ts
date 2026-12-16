@@ -1,29 +1,30 @@
 import type { Database } from 'bun:sqlite'
 import { statSync } from 'node:fs'
-import { assertPromptTextSupported, splitSlashCommand } from '../herdr/promptArgs'
-import { ExecTimeoutError } from '../herdr/exec'
+import { assertPromptTextSupported, splitSlashCommand } from '../rex/promptArgs'
+import { ExecTimeoutError } from '../rex/exec'
 import * as dispatchEventRepo from '../db/dispatchEventRepo'
 import * as promptHistoryRepo from '../db/promptHistoryRepo'
 import * as workspacePathHistoryRepo from '../db/workspacePathHistoryRepo'
 import * as todoRepo from '../db/todoRepo'
-import type { CreatedWorkspace, HerdrAgentStatus, HerdrClient } from '../herdr/herdrClient'
+import type { CreatedWorkspace, RexAgentStatus, RexClient } from '../rex/rexClient'
 import { logger } from '../logger'
 import type { Todo } from '../types'
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
 import { prepareDispatchWorktree, type DispatchWorktree, type WorktreeOptions } from './gitWorktree'
-import { herdrWorkspaceLabel } from './herdrWorkspaceLabel'
+import { rexWorkspaceLabel } from './rexWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
 import { hasPotetoMode, withPotetoMode } from './pstackSkill'
 import { assertWipAvailable } from './wipLimitService'
 
 const DEFAULT_AGENT_READY_TIMEOUT_MS = 15_000
 const DEFAULT_POLL_INTERVAL_MS = 500
-// agent_status === 'idle' means herdr has detected the claude process, not
+// agentStatus === 'idle' means claude has reported that it is at rest, not
 // that its TUI can accept input yet (it may still be showing a splash
 // screen). Without this extra wait, text sent immediately after idle is
 // detected gets swallowed by the still-initializing TUI.
 const DEFAULT_SETTLE_MS = 1500
 const DEFAULT_DELIVERY_CONFIRM_TIMEOUT_MS = 10_000
+const CODEX_AGENT_NAME = 'Codex'
 
 // エージェントを起動してプロンプトを渡すまでの待ち時間まわり。dispatch と
 // Grill(grillService.ts)の両方が同じ手順でセッションを立ち上げるので共有する。
@@ -159,7 +160,7 @@ function ensureDispatchable(todo: Todo | null, todoId: number): Todo {
   if (todo.sessionState === 'working') {
     throw new ConflictError(`Todo ${todoId} is already dispatched and running`)
   }
-  // Grill のセッションも todo の herdr セッションとして記録されるが、Grill を
+  // Grill のセッションも todo の Rex セッションとして記録されるが、Grill を
   // 終えずに投入すると一時ディレクトリと GRILLED.md が宙に浮く。
   if (todo.grillDir !== null) {
     throw new ConflictError('Grill 中のため投入できません。先に Grilled を押して内容を確定してください')
@@ -187,10 +188,10 @@ const ADD_DIR_UNTRUSTED_MESSAGE =
   '追加の作業ディレクトリが Claude Code でまだ信頼されていないため、確認ダイアログで止まりました。' +
   'そのディレクトリで一度 claude を起動して信頼してから、もう一度投入してください'
 
-async function agentNotIdleError(herdr: HerdrClient, paneId: string, agentName: string): Promise<ConflictError> {
+async function agentNotIdleError(rex: RexClient, paneId: string, agentName: string): Promise<ConflictError> {
   let text = ''
   try {
-    text = await herdr.readPane(paneId)
+    text = await rex.readPane(paneId)
   } catch (err) {
     logger.warn('Could not read the pane of an agent that never became idle', { paneId, message: String(err) })
   }
@@ -209,10 +210,10 @@ const TRUST_YES_SELECTED_PATTERN = /❯\s*Yes, I trust this folder/
 
 // 'blocked' の pane に信頼確認が見えていれば承認して true。そうでなければ
 // (別のダイアログ、または読めなかった)何もせず false。
-async function acceptTrustDialogIfShown(herdr: HerdrClient, paneId: string): Promise<boolean> {
+async function acceptTrustDialogIfShown(rex: RexClient, paneId: string): Promise<boolean> {
   let text: string
   try {
-    text = await herdr.readPane(paneId)
+    text = await rex.readPane(paneId)
   } catch (err) {
     logger.warn('Could not read the pane to check for a trust dialog', { paneId, message: String(err) })
     return false
@@ -220,19 +221,16 @@ async function acceptTrustDialogIfShown(herdr: HerdrClient, paneId: string): Pro
   if (!TRUST_DIALOG_PATTERN.test(text)) return false
   logger.info('Accepting the Claude Code trust dialog', { paneId })
   if (TRUST_YES_SELECTED_PATTERN.test(text)) {
-    await herdr.sendKeys(paneId, 'Enter')
+    await rex.sendKeys(paneId, 'enter')
   } else {
-    await herdr.sendKeys(paneId, 'Down', 'Enter')
+    await rex.sendKeys(paneId, 'down', 'enter')
   }
   return true
 }
 
-// herdr's own `agent wait`/`wait agent-status` CLI fails immediately with
-// agent_not_found right after starting claude (herdr hasn't detected/attached
-// the agent yet), so it can't be used to wait for readiness here. Instead,
-// poll `herdr.snapshot()` directly until the pane's agentStatus is 'idle'.
+// Polls snapshot() until the agent in the pane reports that it is 'idle'.
 async function waitForAgentIdle(
-  herdr: HerdrClient,
+  rex: RexClient,
   paneId: string,
   timeoutMs: number,
   pollIntervalMs: number,
@@ -244,16 +242,21 @@ async function waitForAgentIdle(
   // 一度だけ: 承認しても idle にならないなら、別の何かで止まっている。
   let trustHandled = !acceptTrustDialog
   for (;;) {
-    const snapshot = await herdr.snapshot()
+    const snapshot = await rex.snapshot()
     const pane = snapshot.panes.find((p) => p.paneId === paneId)
     if (pane?.agentStatus === 'idle') {
       return
     }
+    // Claude Code は起動すると必ず状態を報告するので、報告が無い間は起動中。
+    // Codex が報告するかは未確認なので、報告が無くてもプロセスが動いていれば進む。
+    if (pane?.statusUnreported && agentName === CODEX_AGENT_NAME) {
+      return
+    }
     if (!trustHandled && pane?.agentStatus === 'blocked') {
-      trustHandled = await acceptTrustDialogIfShown(herdr, paneId)
+      trustHandled = await acceptTrustDialogIfShown(rex, paneId)
     }
     if (Date.now() >= deadline) {
-      throw await agentNotIdleError(herdr, paneId, agentName)
+      throw await agentNotIdleError(rex, paneId, agentName)
     }
     await sleep(pollIntervalMs)
   }
@@ -265,7 +268,7 @@ async function waitForAgentIdle(
 // after the pane received the prompt too, so both also count as delivered
 // (F48: treating them as "not confirmed" made deliverTaskPrompt retype the
 // prompt into an open permission dialog, or dispatch the same task twice).
-function isDeliveryConfirmed(status: HerdrAgentStatus | undefined): boolean {
+function isDeliveryConfirmed(status: RexAgentStatus | undefined): boolean {
   return status === 'working' || status === 'blocked' || status === 'done'
 }
 
@@ -275,16 +278,18 @@ function isDeliveryConfirmed(status: HerdrAgentStatus | undefined): boolean {
 // Unlike waitForAgentIdle, timing out here is not a hard failure (claude is
 // running either way). An uncertain result never triggers another submission.
 async function pollAgentStatus(
-  herdr: HerdrClient,
+  rex: RexClient,
   paneId: string,
   timeoutMs: number,
   pollIntervalMs: number,
   sleep: (ms: number) => Promise<void>
-): Promise<HerdrAgentStatus | undefined> {
+): Promise<RexAgentStatus | undefined> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
-    const snapshot = await herdr.snapshot()
-    const status = snapshot.panes.find((p) => p.paneId === paneId)?.agentStatus
+    const snapshot = await rex.snapshot()
+    const pane = snapshot.panes.find((p) => p.paneId === paneId)
+    // 報告の無いエージェントの 'working' は仮の値で、届いた証拠にならない。
+    const status = pane?.statusUnreported ? undefined : pane?.agentStatus
     if (isDeliveryConfirmed(status) || Date.now() >= deadline) {
       return status
     }
@@ -292,38 +297,38 @@ async function pollAgentStatus(
   }
 }
 
-// `agent prompt` は本文を貼り付けて送る。Claude Code は長い貼り付けを
+// submitPrompt は本文を貼り付けて送る。Claude Code は長い貼り付けを
 // <pasted_content> にまとめるので、先頭の /コマンド がコマンドと認識されない
 // (2.1.333 で確認)。コマンド名だけは先に打ち込む。末尾の空白で補完メニューが
 // 閉じ、続く貼り付けがコマンドの引数になる。
 async function submitTaskPrompt(
-  herdr: HerdrClient,
+  rex: RexClient,
   paneId: string,
   taskPrompt: string,
   typeSlashCommand: boolean
 ): Promise<void> {
   const split = typeSlashCommand ? splitSlashCommand(taskPrompt) : null
   if (split === null) {
-    await herdr.submitPrompt(paneId, taskPrompt)
+    await rex.submitPrompt(paneId, taskPrompt)
     return
   }
-  await herdr.sendText(paneId, `${split.command} `)
-  await herdr.submitPrompt(paneId, split.body)
+  await rex.sendText(paneId, `${split.command} `)
+  await rex.submitPrompt(paneId, split.body)
 }
 
-// Herdr owns paste + submission. Never retype or send an extra Enter: a
+// submitPrompt owns paste + submission. Never retype or send an extra Enter: a
 // delayed status update or pane echo cannot prove submission did not happen.
 async function deliverTaskPrompt(
-  herdr: HerdrClient,
+  rex: RexClient,
   paneId: string,
   taskPrompt: string,
   todoId: number,
   options: AgentLaunchOptions
 ): Promise<boolean> {
   try {
-    await submitTaskPrompt(herdr, paneId, taskPrompt, options.typeSlashCommand ?? false)
+    await submitTaskPrompt(rex, paneId, taskPrompt, options.typeSlashCommand ?? false)
   } catch (err) {
-    // A killed client may already have handed the request to Herdr. Keep the
+    // A killed client may already have handed the request to Rex. Keep the
     // session for inspection instead of inviting a duplicate manual dispatch.
     if (!(err instanceof ExecTimeoutError)) throw err
     logger.warn('Prompt submission timed out; check the session before retrying', { todoId, paneId })
@@ -331,7 +336,7 @@ async function deliverTaskPrompt(
   }
   try {
     const status = await pollAgentStatus(
-      herdr, paneId,
+      rex, paneId,
       options.deliveryConfirmTimeoutMs ?? DEFAULT_DELIVERY_CONFIRM_TIMEOUT_MS,
       options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
       options.sleep ?? defaultSleep
@@ -348,7 +353,7 @@ async function deliverTaskPrompt(
 // agentName はタイムアウト時のメッセージにだけ使う。todoId はログ用で、TODO に
 // 属さないセッション(skillSessionService.ts)は null を渡す。
 export async function startAgentInPane(
-  herdr: HerdrClient,
+  rex: RexClient,
   workspace: CreatedWorkspace,
   command: string,
   agentName: string,
@@ -361,11 +366,11 @@ export async function startAgentInPane(
     paneId: workspace.paneId,
     command,
   })
-  await herdr.runInPane(workspace.paneId, command)
+  await rex.runInPane(workspace.paneId, command)
 
   logger.info('Waiting for the agent to become idle', { todoId, paneId: workspace.paneId })
   await waitForAgentIdle(
-    herdr,
+    rex,
     workspace.paneId,
     options.agentReadyTimeoutMs ?? DEFAULT_AGENT_READY_TIMEOUT_MS,
     options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
@@ -375,14 +380,14 @@ export async function startAgentInPane(
   )
 
   // idle is necessary but not sufficient: the TUI may still be initializing
-  // and unable to accept input the instant herdr detects the agent.
+  // and unable to accept input the instant rex detects the agent.
   await (options.sleep ?? defaultSleep)(options.settleMs ?? DEFAULT_SETTLE_MS)
 }
 
 // startAgentInPane のあと prompt を渡す。戻り値は deliverTaskPrompt と同じ
 // 「受け取ったと確認できたか」。
 export async function launchAgentSession(
-  herdr: HerdrClient,
+  rex: RexClient,
   workspace: CreatedWorkspace,
   command: string,
   agentName: string,
@@ -390,16 +395,16 @@ export async function launchAgentSession(
   todoId: number,
   options: AgentLaunchOptions
 ): Promise<boolean> {
-  await startAgentInPane(herdr, workspace, command, agentName, todoId, options)
-  return deliverTaskPrompt(herdr, workspace.paneId, prompt, todoId, options)
+  await startAgentInPane(rex, workspace, command, agentName, todoId, options)
+  return deliverTaskPrompt(rex, workspace.paneId, prompt, todoId, options)
 }
 
-// Best-effort: closes the herdr workspace we just created and clears the
+// Best-effort: closes the rex workspace we just created and clears the
 // todo's dispatch info so a failed dispatch doesn't leave the DB pointing at
 // an orphaned (or now-closed) workspace.
 export async function rollbackDispatch(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number,
   workspaceId: string,
   cause: unknown
@@ -410,9 +415,9 @@ export async function rollbackDispatch(
     message: cause instanceof Error ? cause.message : String(cause),
   })
   try {
-    await herdr.closeWorkspace(workspaceId)
+    await rex.closeWorkspace(workspaceId)
   } catch (closeErr) {
-    logger.error('Failed to roll back herdr workspace after a failed dispatch', {
+    logger.error('Failed to roll back rex workspace after a failed dispatch', {
       todoId,
       workspaceId,
       message: closeErr instanceof Error ? closeErr.message : String(closeErr),
@@ -422,14 +427,14 @@ export async function rollbackDispatch(
 }
 
 export async function createLoggedWorkspace(
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number,
   label: string,
   cwd: string
 ): Promise<CreatedWorkspace> {
-  logger.info('Creating herdr workspace for dispatch', { todoId, label, cwd })
-  const workspace = await herdr.createWorkspace({ cwd, label })
-  logger.info('Created herdr workspace', {
+  logger.info('Creating rex workspace for dispatch', { todoId, label, cwd })
+  const workspace = await rex.createWorkspace({ cwd, label })
+  logger.info('Created rex workspace', {
     todoId,
     workspaceId: workspace.workspaceId,
     tabId: workspace.tabId,
@@ -439,7 +444,7 @@ export async function createLoggedWorkspace(
 }
 
 // Resolved (and, if the caller passed an override, persisted) before any
-// herdr call. Persisting happens even though a later step (prompt length,
+// rex call. Persisting happens even though a later step (prompt length,
 // workspace creation, claude startup) might still fail: the user-supplied
 // path is deliberately NOT rolled back on failure — it becomes the default
 // for the next dispatch attempt regardless of how this one goes.
@@ -476,7 +481,7 @@ function resolveAndPersistModel(
   return model
 }
 
-// 追加の作業ディレクトリは --add-dir で渡すので、無いディレクトリは herdr を
+// 追加の作業ディレクトリは --add-dir で渡すので、無いディレクトリは Rex を
 // 呼ぶ前に止める(エージェント側の扱いに任せない)。
 function assertDirectoriesExist(paths: readonly string[]): void {
   for (const path of paths) {
@@ -520,7 +525,7 @@ async function prepareDirectories(
   return { cwds, usedWorktree: worktrees.length > 0, discard }
 }
 
-// herdr はコマンド行を生きたシェルに打ち込む(runInPane)ので、パスは必ず
+// Rex はコマンド行を生きたシェルに打ち込む(runInPane)ので、パスは必ず
 // POSIX の単一引用符で囲む。中の ' は '\'' に置き換える。
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`
@@ -534,8 +539,8 @@ export function shellQuote(value: string): string {
 // not compiled-in, so it needs that check too — an exact-match allowlist
 // hit alone doesn't rule out metacharacters if the list itself could contain
 // them). That combination is what makes it safe to interpolate a model value
-// directly into a command line that herdr types into a live terminal pane
-// (runInPane; see HerdrClient's own doc comment on why that command text is
+// directly into a command line that rex types into a live terminal pane
+// (runInPane; see RexClient's own doc comment on why that command text is
 // NOT shell-argv-safe the way exec()'s array arguments are).
 // CODEX_MODEL is the one exception to "model becomes --model": it swaps the
 // binary itself, launching Codex with its own configured default model.
@@ -557,7 +562,7 @@ export function buildAgentCommand(
 
 async function dispatchTodoOnce(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number,
   options: DispatchOptions
 ): Promise<DispatchResult> {
@@ -571,7 +576,7 @@ async function dispatchTodoOnce(
     options.allowedModels ?? DEFAULT_ALLOWED_MODELS
   )
 
-  // Built (and length-validated) before any herdr call: an oversized
+  // Built (and length-validated) before any rex call: an oversized
   // placeholder expansion must fail loudly with no workspace ever created,
   // not after one's already been spun up.
   const potetoMode =
@@ -583,7 +588,7 @@ async function dispatchTodoOnce(
   const additionalPaths = todoRepo.getById(db, todoId)?.additionalWorkspacePaths ?? []
   assertDirectoriesExist(additionalPaths)
 
-  await herdr.assertDispatchCompatible?.()
+  await rex.assertDispatchCompatible?.()
   const originals = [workspacePath, ...additionalPaths]
   const directories = await prepareDirectories(options.worktree, originals, todoId)
   const [cwd = workspacePath, ...addDirs] = directories.cwds
@@ -594,7 +599,7 @@ async function dispatchTodoOnce(
       finalPrompt = withDirectoryMap(taskPrompt, originals, directories.cwds)
       assertTaskPromptSendable(finalPrompt)
     }
-    workspace = await createLoggedWorkspace(herdr, todoId, herdrWorkspaceLabel(todo), cwd)
+    workspace = await createLoggedWorkspace(rex, todoId, rexWorkspaceLabel(todo), cwd)
   } catch (err) {
     await directories.discard()
     throw err
@@ -617,16 +622,16 @@ async function dispatchTodoOnce(
   let promptDelivered: boolean
   try {
     promptDelivered = await launchAgentSession(
-      herdr,
+      rex,
       workspace,
       buildAgentCommand(options, model, addDirs),
-      model === CODEX_MODEL ? 'Codex' : 'Claude Code',
+      model === CODEX_MODEL ? CODEX_AGENT_NAME : 'Claude Code',
       finalPrompt,
       todoId,
       { ...options, typeSlashCommand: model !== CODEX_MODEL }
     )
   } catch (err) {
-    await rollbackDispatch(db, herdr, todoId, workspace.workspaceId, err)
+    await rollbackDispatch(db, rex, todoId, workspace.workspaceId, err)
     await directories.discard()
     throw err
   }
@@ -636,7 +641,7 @@ async function dispatchTodoOnce(
     promptHistoryRepo.recordUse(db, options.promptBody)
   }
   // Recorded here, on the success path only, for the same reason the prompt
-  // is: this is a path herdr actually ran in, not merely one that was typed
+  // is: this is a path rex actually ran in, not merely one that was typed
   // into a form. workspacePath is already resolved (override applied) and
   // guaranteed non-empty by resolveWorkspacePath above.
   for (const path of originals) workspacePathHistoryRepo.recordUse(db, path)
@@ -652,7 +657,7 @@ async function dispatchTodoOnce(
 // working state alone cannot reject two requests racing to create a workspace.
 const inFlightDispatches = new WeakMap<Database, Set<number>>()
 
-// dispatch と Grill は同じ枠を取り合う: どちらも todo の herdr セッションを
+// dispatch と Grill は同じ枠を取り合う: どちらも todo の Rex セッションを
 // 作るので、同じ todo への同時実行も、WIP 上限のすり抜けも同様に防ぐ。
 export async function withDispatchSlot<T>(db: Database, todoId: number, fn: () => Promise<T>): Promise<T> {
   let pending = inFlightDispatches.get(db)
@@ -673,7 +678,7 @@ export async function withDispatchSlot<T>(db: Database, todoId: number, fn: () =
 }
 
 export async function dispatchTodo(
-  db: Database, herdr: HerdrClient, todoId: number, options: DispatchOptions
+  db: Database, rex: RexClient, todoId: number, options: DispatchOptions
 ): Promise<DispatchResult> {
-  return withDispatchSlot(db, todoId, () => dispatchTodoOnce(db, herdr, todoId, options))
+  return withDispatchSlot(db, todoId, () => dispatchTodoOnce(db, rex, todoId, options))
 }

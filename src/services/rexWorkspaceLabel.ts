@@ -1,6 +1,6 @@
-// herdr のワークスペースにつける名前。
+// Rex のワークスペースにつける名前。
 //
-// 以前は `dc-<id>` だったが、herdr の一覧では手で作ったワークスペース(こちらは
+// 以前は `dc-<id>` だったが、Rex の一覧では手で作ったワークスペース(こちらは
 // 作業ディレクトリ名がそのまま出る)と並ぶので、dot-connect が作ったものだけが
 // 読めない番号列になっていた。TODOのタイトルを載せて、どの仕事が動いている
 // のか一目で分かるようにする。
@@ -27,7 +27,7 @@ export const LABEL_TITLE_COLUMNS = 36
 const WIDE_PATTERN =
   /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]|[\u{1F1E6}-\u{1FAFF}]|[\u{20000}-\u{3FFFD}]/u
 
-// 端末の描画を壊す文字は落とす。タイトルは herdr の一覧に描かれるので、
+// 端末の描画を壊す文字は落とす。タイトルは Rex の一覧に描かれるので、
 // ANSIエスケープ(U+001B)が素通りすると他プロセスの画面が崩れる。双方向制御
 // (U+202A-202E, U+2066-2069)は表示順を引っくり返し、0幅文字(U+200B 等)は
 // 見えないのに幅として数えられる。
@@ -100,7 +100,7 @@ function stripDanglingJoiner(text: string): string {
  * 例: `#79 高級貸出品の追加工数` / `#78 脈天神のみにチェックイン時のメールに…`
  * タイトルが空白だけのTODOでは番号だけ(`#42`)になる。
  */
-export function herdrWorkspaceLabel(todo: { readonly id: number; readonly title: string }): string {
+export function rexWorkspaceLabel(todo: { readonly id: number; readonly title: string }): string {
   const title = sanitizeTitle(todo.title)
   if (title === '') {
     return `#${todo.id}`

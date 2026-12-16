@@ -1,6 +1,6 @@
 // 自動投入(auto mode): 「今週終わらせるタスク」の並びから、空き枠がある間
-// 上から順に herdr への投入を提案する。提案は確認ダイアログで、ユーザーが
-// 「投入する」を押したときだけ投入する —— 勝手に始めると herdr 側で権限の
+// 上から順に Rex への投入を提案する。提案は確認ダイアログで、ユーザーが
+// 「投入する」を押したときだけ投入する —— 勝手に始めると Rex 側で権限の
 // 確認に引っかかることがあるため、通知して許可をもらうのが約束。
 //
 // 動く条件は lib/weekQueue.js の autoRunPlan が決める(未完了・セッション無し・
@@ -33,7 +33,7 @@ function queueTodosLive() {
   const { weekQueue, todos } = getState()
   if (!weekQueue || weekQueue.weekStart !== currentWeekStart()) return []
   const byId = new Map(todos.map((t) => [t.id, t]))
-  // 行の「herdr」印(dispatch)は週の並び側の情報なので、state.todos の最新に
+  // 行の「Rex」印(dispatch)は週の並び側の情報なので、state.todos の最新に
   // 差し替えても持ち越す。
   return weekQueue.todos.map((t) => ({ ...(byId.get(t.id) ?? t), queueDispatch: t.dispatch !== false }))
 }
@@ -62,10 +62,10 @@ function renderDialog() {
   backdrop.hidden = false
   $('#auto-run-dialog').innerHTML = `
     <div class="modal-head">
-      <h2>自動投入: 次の TODO を herdr に投入しますか？</h2>
+      <h2>自動投入: 次の TODO を Rex に投入しますか？</h2>
       <button type="button" class="btn btn-ghost" data-action="auto-skip" aria-label="閉じる(スキップ)">×</button>
     </div>
-    <div class="modal-sub">「今週終わらせるタスク」の並びの先頭で、Grilled 済みの TODO です。投入すると herdr に新しいセッションが開き、Claude Code がこの TODO に取りかかります。</div>
+    <div class="modal-sub">「今週終わらせるタスク」の並びの先頭で、Grilled 済みの TODO です。投入すると Rex に新しいセッションが開き、Claude Code がこの TODO に取りかかります。</div>
     <div class="auto-run-todo">
       <div class="auto-run-title"><span class="todo-id">#${todo.id}</span> ${escapeHtml(todo.title)}</div>
       <div class="auto-run-meta">
@@ -83,12 +83,12 @@ function renderDialog() {
 }
 
 function notifyProposal(todo) {
-  toast(`自動投入の確認: #${todo.id} ${escapeHtml(todo.title)} を herdr に投入します。ダイアログで許可してください`)
+  toast(`自動投入の確認: #${todo.id} ${escapeHtml(todo.title)} を Rex に投入します。ダイアログで許可してください`)
   // 画面を見ていないときのために OS の通知も出す(許可済みのときだけ。
   // 許可を求めるのはユーザー操作の中でないと弾かれるので、ここでは求めない)。
   try {
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
-      new Notification('dot-connect: 自動投入の確認', { body: `#${todo.id} ${todo.title} を herdr に投入します。許可してください` })
+      new Notification('dot-connect: 自動投入の確認', { body: `#${todo.id} ${todo.title} を Rex に投入します。許可してください` })
     }
   } catch {
     // 通知が使えない環境(Tauri の WebView など)では黙って諦める。
@@ -131,7 +131,7 @@ async function approve() {
     if (shouldWarnAboutDelivery(result)) {
       toastWarning(`「${todo?.title ?? `#${id}`}」を投入しましたが、プロンプトの到達を確認できませんでした。セッションを開いて確認してください。`)
     } else {
-      toast(`「${escapeHtml(todo?.title ?? `#${id}`)}」を herdr に投入しました`)
+      toast(`「${escapeHtml(todo?.title ?? `#${id}`)}」を Rex に投入しました`)
     }
     proposal = null
     await refreshTodos()

@@ -4,7 +4,7 @@
 // its linked GitHub Pull Requests are added, refreshed, and removed.
 //
 // Only the todo's id is held here — never a copy of the todo. Every render
-// re-reads it from state, so the 10s herdr poll keeps the open dialog
+// re-reads it from state, so the 10s rex poll keeps the open dialog
 // current, and a todo deleted underneath us simply closes it. PR mutations
 // go through refreshTodos() for the same reason: the dialog re-renders from
 // the refreshed state rather than from a local copy of the response.
@@ -192,7 +192,7 @@ function rowsBlock(todo) {
     const own = rows.filter((row) => row.group === group && row.label !== '期限')
     // 期限は読むだけの行ではなく date 入力(未設定でも出す)。優先度・日程の先頭。
     const due = group === DETAIL_GROUPS[1] ? dueRowHtml(todo) : ''
-    // 投入先(herdr / 自分)は TODO 側で決めるもの。herdr 投入の先頭に select で出す。
+    // 投入先(rex / 自分)は TODO 側で決めるもの。Rex 投入の先頭に select で出す。
     const dispatch = group === DETAIL_GROUPS[2] ? dispatchRowHtml(todo) : ''
     if (own.length === 0 && !due && !dispatch) return ''
     const dl = own
@@ -224,12 +224,12 @@ function dispatchRowHtml(todo) {
   const note = dispatchModeNote(todo)
   const noteHtml = note ? `<span class="detail-dispatch-note">${escapeHtml(note)}</span>` : ''
   return `<dt><label for="${DISPATCH_MODE_ID}">投入先</label></dt><dd class="detail-due detail-dispatch">
-    <select id="${DISPATCH_MODE_ID}" title="変えるとすぐ保存。今週の一覧にあれば「herdr」「自分」の印も変わります" ${busy ? 'disabled' : ''}>${options}</select>
+    <select id="${DISPATCH_MODE_ID}" title="変えるとすぐ保存。今週の一覧にあれば「Rex」「自分」の印も変わります" ${busy ? 'disabled' : ''}>${options}</select>
     ${noteHtml}
   </dd>`
 }
 
-// 投入先(herdr / 自分 / 自動)の即時保存。サーバーが今週の一覧の印もそろえる。
+// 投入先(rex / 自分 / 自動)の即時保存。サーバーが今週の一覧の印もそろえる。
 async function changeDispatchMode(value) {
   const todo = currentTodo()
   if (!todo || (todo.dispatchMode ?? '') === value) return

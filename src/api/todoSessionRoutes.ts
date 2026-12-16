@@ -12,7 +12,7 @@ import { parseOrThrow } from './validation'
 
 const MACOS_ONLY_MESSAGE = 'この機能は macOS でのみ利用できます'
 
-// Split out from todosRoutes.ts: these two routes talk to herdr (a live
+// Split out from todosRoutes.ts: these two routes talk to rex (a live
 // external process) rather than just the database, so they carry different
 // concerns (dispatch rollback, session focus) worth keeping separate.
 
@@ -26,7 +26,7 @@ function dispatchTodoHandler(deps: AppDependencies) {
       const rawBody = await c.req.text()
       const body = rawBody.length > 0 ? JSON.parse(rawBody) : {}
       const { prompt, workspacePath, model } = parseOrThrow(dispatchRequestSchema, body)
-      const result = await dispatchTodo(deps.db, deps.herdr, id, {
+      const result = await dispatchTodo(deps.db, deps.rex, id, {
         claudeBin: deps.claudeBin,
         codexBin: deps.codexBin,
         agentReadyTimeoutMs: deps.dispatchAgentReadyTimeoutMs,
@@ -64,8 +64,8 @@ function grillOptions(deps: AppDependencies): GrillOptions {
   }
 }
 
-// Grill: TODO を herdr 上の claude との対話で詰める(grillService.ts 参照)。
-// セッションは dispatch と同じく herdr を使うので macOS 限定。
+// Grill: TODO を Rex 上の claude との対話で詰める(grillService.ts 参照)。
+// セッションは dispatch と同じく Rex を使うので macOS 限定。
 function grillTodoHandler(deps: AppDependencies) {
   return async (c: Context) => {
     return handle(c, async () => {
@@ -73,7 +73,7 @@ function grillTodoHandler(deps: AppDependencies) {
         throw new BadRequestError(MACOS_ONLY_MESSAGE)
       }
       const { id } = parseOrThrow(idParamSchema, c.req.param())
-      const result = await startGrill(deps.db, deps.herdr, id, grillOptions(deps))
+      const result = await startGrill(deps.db, deps.rex, id, grillOptions(deps))
       return ok(c, result)
     })
   }
@@ -86,7 +86,7 @@ function grilledTodoHandler(deps: AppDependencies) {
         throw new BadRequestError(MACOS_ONLY_MESSAGE)
       }
       const { id } = parseOrThrow(idParamSchema, c.req.param())
-      const todo = await finishGrill(deps.db, deps.herdr, id, grillOptions(deps))
+      const todo = await finishGrill(deps.db, deps.rex, id, grillOptions(deps))
       return ok(c, todo)
     })
   }
@@ -99,17 +99,14 @@ function openSessionHandler(deps: AppDependencies) {
         throw new BadRequestError(MACOS_ONLY_MESSAGE)
       }
       const { id } = parseOrThrow(idParamSchema, c.req.param())
-      const todo = await openSession(deps.db, deps.herdr, id, {
-        terminalApp: deps.terminalApp,
-        exec: deps.exec,
-      })
+      const todo = await openSession(deps.db, deps.rex, id)
       return ok(c, todo)
     })
   }
 }
 
-// herdr セッション側からの紐づけ(sessionService.attachSession)。herdr の
-// ペイン内で動く Claude Code が、自分の HERDR_PANE_ID を渡してくる想定。
+// Rex セッション側からの紐づけ(sessionService.attachSession)。Rex の
+// ペイン内で動く Claude Code が、自分の REX_BLOCK を渡してくる想定。
 // 起動も osascript も伴わないので platform では絞らず、APIトークン/MCP から
 // も使える(apiTokenAuth.ts の許可リスト参照)。
 function attachSessionHandler(deps: AppDependencies) {
@@ -117,7 +114,7 @@ function attachSessionHandler(deps: AppDependencies) {
     return handle(c, async () => {
       const { id } = parseOrThrow(idParamSchema, c.req.param())
       const input = parseOrThrow(attachSessionSchema, await c.req.json())
-      const todo = await attachSession(deps.db, deps.herdr, id, input)
+      const todo = await attachSession(deps.db, deps.rex, id, input)
       return ok(c, todo)
     })
   }

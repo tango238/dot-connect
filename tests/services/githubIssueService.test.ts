@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { ExecFn, ExecResult } from '../../src/herdr/exec'
+import type { ExecFn, ExecResult } from '../../src/rex/exec'
 import { createFetchIssue, createListIssues, MAX_LIST_LIMIT } from '../../src/services/githubIssueService'
 
 const REPO = 'acme/my-app'

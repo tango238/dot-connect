@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import * as todoPullRequestRepo from '../../src/db/todoPullRequestRepo'
 import * as todoRepo from '../../src/db/todoRepo'
-import type { ExecFn } from '../../src/herdr/exec'
+import type { ExecFn } from '../../src/rex/exec'
 import { createTestApp, readJson } from './testApp'
 
 const PR_URL = 'https://github.com/acme/my-app/pull/123'

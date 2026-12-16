@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { ExecFn } from '../../src/herdr/exec'
+import type { ExecFn } from '../../src/rex/exec'
 import { detectCapabilities } from '../../src/services/capabilitiesService'
 
 function fakeWhich(found: string[]): ExecFn {
@@ -12,19 +12,19 @@ function fakeWhich(found: string[]): ExecFn {
   }
 }
 
-const base = { herdrBin: 'herdr', claudeBin: 'claude', mcpBinPath: null }
+const base = { rexBin: 'rex', claudeBin: 'claude', mcpBinPath: null }
 
 describe('detectCapabilities', () => {
-  test('darwin + herdr/claude あり → dispatch/sessionFocus 有効', async () => {
-    const caps = await detectCapabilities(fakeWhich(['herdr', 'claude']), { ...base, platform: 'darwin' })
+  test('darwin + rex/claude あり → dispatch/sessionFocus 有効', async () => {
+    const caps = await detectCapabilities(fakeWhich(['rex', 'claude']), { ...base, platform: 'darwin' })
     expect(caps).toEqual({ dispatch: true, sessionFocus: true, mcpBinPath: null })
   })
-  test('darwin + claude なし → dispatch 無効、sessionFocus は herdr のみで有効', async () => {
-    const caps = await detectCapabilities(fakeWhich(['herdr']), { ...base, platform: 'darwin' })
+  test('darwin + claude なし → dispatch 無効、sessionFocus は Rex のみで有効', async () => {
+    const caps = await detectCapabilities(fakeWhich(['rex']), { ...base, platform: 'darwin' })
     expect(caps.dispatch).toBe(false)
     expect(caps.sessionFocus).toBe(true)
   })
-  test('darwin + herdr なし → 両方無効', async () => {
+  test('darwin + Rex なし → 両方無効', async () => {
     const caps = await detectCapabilities(fakeWhich(['claude']), { ...base, platform: 'darwin' })
     expect(caps).toMatchObject({ dispatch: false, sessionFocus: false })
   })

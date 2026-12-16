@@ -150,7 +150,7 @@ export interface Todo {
   readonly completedMilestoneId: number | null
   readonly createdAt: string
   // Last time this todo actually moved: an edit, completion/reopen, a PR link
-  // or attachment being added or removed, a herdr dispatch, or its herdr
+  // or attachment being added or removed, a rex dispatch, or its rex
   // session state changing. null until the first such event, so readers use
   // `updatedAt ?? createdAt` as the last-activity time (see lastActivityAt in
   // public/js/lib/todoOrder.js). Deliberately NOT bumped by the periodic PR
@@ -162,8 +162,8 @@ export interface Todo {
   readonly grillDir: string | null
   // Grilled で内容を確定した時刻(UTC)。null なら Grill を通していない。
   readonly grilledAt: string | null
-  // herdr に投入する TODO か、自分でやる TODO か(TODO 側で決める)。null は
-  // 「自動」: 作業ディレクトリがあるか Grilled 済みなら herdr、どちらも無ければ
+  // Rex に投入する TODO か、自分でやる TODO か(TODO 側で決める)。null は
+  // 「自動」: 作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ
   // 自分。週の一覧(week_queue.dispatch)はこの判定の写しで、変わると同期する
   // (weekQueueService.ts の queueDispatchFor / syncQueueDispatch)。
   readonly dispatchMode: DispatchMode

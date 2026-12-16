@@ -15,7 +15,7 @@ export const DEFAULT_ALLOWED_MODELS: readonly string[] = ['opus', 'sonnet', 'hai
 // F1: an allowlist ENTRY itself must be shape-checked, not just split/
 // trimmed. DOT_CONNECT_ALLOWED_MODELS is operator-controlled config, but that
 // config value ends up interpolated verbatim into a command string typed
-// into a live herdr pane (buildAgentCommand in dispatchService.ts) — a
+// into a live rex pane (buildAgentCommand in dispatchService.ts) — a
 // value like "opus; touch /tmp/pwned" or "opus`id`" would sail through
 // assertAllowedModel's exact-match check (it WOULD be in the "allowed" list,
 // having put itself there) and become a command injection the moment
@@ -54,7 +54,7 @@ export function parseAllowedModels(raw: string | undefined): readonly string[] {
 }
 
 // The one place a model name is checked against the allowlist before it can
-// ever reach a herdr `pane run` command line (see dispatchService.ts). Every
+// ever reach a rex `pane run` command line (see dispatchService.ts). Every
 // entry in allowedModels has already been shape-checked by
 // ALLOWED_MODEL_ENTRY_PATTERN in parseAllowedModels (for the
 // DOT_CONNECT_ALLOWED_MODELS-sourced list) or is one of the hardcoded

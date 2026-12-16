@@ -32,7 +32,7 @@ export function todoBucket(todo) {
   if (todo.status === 'done') return 'done'
   if (todo.sessionState === 'working') return 'running'
   if ((todo.pullRequests ?? []).some(isAwaitingReview)) return 'pr-review'
-  // herdr treats 'idle' as a CLI-side completion signal too, so it belongs
+  // rex treats 'idle' as a CLI-side completion signal too, so it belongs
   // in "確認待ち" alongside 'done'/'blocked' — only 'working' is excluded
   // (and 'working' is already handled above).
   if (todo.sessionState) return 'review'

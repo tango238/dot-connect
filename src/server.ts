@@ -1,11 +1,11 @@
-import { createHerdrCompatibilityMonitor } from './herdr/compatibility'
+import { createRexCompatibilityMonitor } from './rex/compatibility'
 import { Hono } from 'hono'
 import { serveStatic } from 'hono/bun'
 import { config, isLoopbackHost } from './config'
 import { createDatabase } from './db/database'
 import { watchStdinEof } from './desktopLifecycle'
-import { spawnExec } from './herdr/exec'
-import { createHerdrClient } from './herdr/herdrClient'
+import { spawnExec } from './rex/exec'
+import { createRexClient } from './rex/rexClient'
 import { logger } from './logger'
 import { createApiRoutes } from './api/routes'
 import type { AppDependencies } from './api/dependencies'
@@ -15,31 +15,30 @@ import { createCalendarSync } from './services/calendarSync'
 import { createDailyReportRefresher } from './services/reportRefreshService'
 
 export function buildDependencies(): AppDependencies {
-  // Memoized so the `which herdr`/`which claude` probes run at most once per
+  // Memoized so the `which rex`/`which claude` probes run at most once per
   // process — every request after the first reuses the same resolved
   // promise rather than re-detecting.
   let cachedCapabilities: ReturnType<typeof detectCapabilities> | null = null
 
-  const herdrCompatibility = createHerdrCompatibilityMonitor(spawnExec, config.herdrBin, {
-    intervalMs: config.herdrCheckIntervalMs,
+  const rexCompatibility = createRexCompatibilityMonitor(spawnExec, config.rexBin, {
+    intervalMs: config.rexCheckIntervalMs,
   })
   const db = createDatabase(config.dbPath)
   return {
-    herdrCompatibility,
+    rexCompatibility,
     db,
     dbPath: config.dbPath,
     calendar: createCalendarSync({ db }),
-    herdr: createHerdrClient(spawnExec, config.herdrBin, {
-      assertDispatchCompatible: () => herdrCompatibility.assertDispatchCompatible(),
+    rex: createRexClient(spawnExec, config.rexBin, {
+      assertDispatchCompatible: () => rexCompatibility.assertDispatchCompatible(),
     }),
     claudeRunner: createClaudeRunner(spawnExec, config.claudeBin),
     exec: spawnExec,
     platform: process.platform,
-    herdrBin: config.herdrBin,
+    rexBin: config.rexBin,
     claudeBin: config.claudeBin,
     codexBin: config.codexBin,
     ghBin: config.ghBin,
-    terminalApp: config.terminalApp,
     port: config.port,
     apiToken: config.apiToken,
     isLoopback: isLoopbackHost(config.host),
@@ -51,7 +50,7 @@ export function buildDependencies(): AppDependencies {
     capabilities: () =>
       (cachedCapabilities ??= detectCapabilities(spawnExec, {
         platform: process.platform,
-        herdrBin: config.herdrBin,
+        rexBin: config.rexBin,
         claudeBin: config.claudeBin,
         mcpBinPath: config.mcpBinPath,
       })),
@@ -99,7 +98,7 @@ export function buildServeOptions(
 
 if (import.meta.main) {
   const deps = buildDependencies()
-  deps.herdrCompatibility?.start()
+  deps.rexCompatibility?.start()
   const app = buildApp(deps)
 
   const server = Bun.serve(buildServeOptions(app, config.port, config.host))

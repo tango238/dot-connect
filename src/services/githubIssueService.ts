@@ -1,4 +1,4 @@
-import type { ExecFn } from '../herdr/exec'
+import type { ExecFn } from '../rex/exec'
 import { logger } from '../logger'
 
 // Lists and reads GitHub issues through the `gh` CLI, like githubPrService:

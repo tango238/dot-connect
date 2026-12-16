@@ -6,12 +6,12 @@ function todo(overrides = {}) {
 }
 
 describe('needsCompletionConfirm', () => {
-  test('herdr セッションが無いTODOは確認しない', () => {
+  test('Rex セッションが無いTODOは確認しない', () => {
     // 完了を押しても消えるものが無い。毎回一手増やす理由がない。
     expect(needsCompletionConfirm(todo())).toBe(false)
   })
 
-  test('herdr セッションが紐付いていれば確認する', () => {
+  test('Rex セッションが紐付いていれば確認する', () => {
     // 完了するとペインとスクロールバックが消えうる。取り消せないので聞く。
     expect(needsCompletionConfirm(todo({ herdrWorkspaceId: 'w7' }))).toBe(true)
   })

@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import type { Database } from 'bun:sqlite'
 import { createDatabase } from '../../src/db/database'
 import * as todoRepo from '../../src/db/todoRepo'
-import type { ExecFn } from '../../src/herdr/exec'
-import type { HerdrClient } from '../../src/herdr/herdrClient'
+import type { RexClient } from '../../src/rex/rexClient'
 import { NotFoundError } from '../../src/services/errors'
 import { openSession } from '../../src/services/sessionService'
 
@@ -13,7 +12,9 @@ beforeEach(() => {
   db = createDatabase(':memory:')
 })
 
-function fakeClient(focusTabCalls: string[]): HerdrClient {
+type FocusTarget = Parameters<RexClient['focusSession']>[0]
+
+function fakeClient(focused: FocusTarget[]): RexClient {
   return {
     snapshot: async () => ({ panes: [] }),
     createWorkspace: async () => {
@@ -24,8 +25,8 @@ function fakeClient(focusTabCalls: string[]): HerdrClient {
     sendKeys: async () => undefined,
     sendText: async () => undefined,
     readPane: async () => '',
-    focusTab: async (tabId) => {
-      focusTabCalls.push(tabId)
+    focusSession: async (target) => {
+      focused.push(target)
     },
     closeWorkspace: async () => undefined,
   }
@@ -33,82 +34,40 @@ function fakeClient(focusTabCalls: string[]): HerdrClient {
 
 describe('openSession', () => {
   test('throws NotFoundError for a missing todo', async () => {
-    const focusTabCalls: string[] = []
-    const client = fakeClient(focusTabCalls)
-    const exec: ExecFn = async () => ({ stdout: '', stderr: '', exitCode: 0 })
-    await expect(
-      openSession(db, client, 999, { terminalApp: null, exec })
-    ).rejects.toThrow(NotFoundError)
+    await expect(openSession(db, fakeClient([]), 999)).rejects.toThrow(NotFoundError)
   })
 
-  test('throws NotFoundError when the todo has no herdr session info', async () => {
+  test('throws NotFoundError when the todo has no Rex session info', async () => {
     const todo = todoRepo.create(db, { title: 'x' })
-    const focusTabCalls: string[] = []
-    const client = fakeClient(focusTabCalls)
-    const exec: ExecFn = async () => ({ stdout: '', stderr: '', exitCode: 0 })
-    await expect(
-      openSession(db, client, todo.id, { terminalApp: null, exec })
-    ).rejects.toThrow(NotFoundError)
+    await expect(openSession(db, fakeClient([]), todo.id)).rejects.toThrow(NotFoundError)
   })
 
-  test('focuses the tab and does not shell out when TERMINAL_APP is unset', async () => {
+  test("focuses the todo's session and tab", async () => {
     const todo = todoRepo.create(db, { title: 'x' })
     todoRepo.markDispatched(db, todo.id, {
       herdrWorkspaceId: 'w1',
       herdrTabId: 'w1:t1',
       herdrPaneId: 'w1:p1',
     })
-    const focusTabCalls: string[] = []
-    const client = fakeClient(focusTabCalls)
-    let execCalled = false
-    const exec: ExecFn = async () => {
-      execCalled = true
-      return { stdout: '', stderr: '', exitCode: 0 }
-    }
-
-    const result = await openSession(db, client, todo.id, { terminalApp: null, exec })
-
-    expect(focusTabCalls).toEqual(['w1:t1'])
-    expect(execCalled).toBe(false)
+    const focused: FocusTarget[] = []
+    const result = await openSession(db, fakeClient(focused), todo.id)
+    expect(focused).toEqual([{ workspaceId: 'w1', tabId: 'w1:t1' }])
     expect(result.id).toBe(todo.id)
-  })
-
-  test('activates the terminal app via osascript when TERMINAL_APP is set, with a 5s timeout', async () => {
-    const todo = todoRepo.create(db, { title: 'x' })
-    todoRepo.markDispatched(db, todo.id, {
-      herdrWorkspaceId: 'w1',
-      herdrTabId: 'w1:t1',
-      herdrPaneId: 'w1:p1',
-    })
-    const focusTabCalls: string[] = []
-    const client = fakeClient(focusTabCalls)
-    const execCalls: { cmd: string[]; options?: { timeoutMs?: number } }[] = []
-    const exec: ExecFn = async (cmd, options) => {
-      execCalls.push({ cmd, options })
-      return { stdout: '', stderr: '', exitCode: 0 }
-    }
-
-    await openSession(db, client, todo.id, { terminalApp: 'iTerm', exec })
-
-    expect(execCalls).toHaveLength(1)
-    expect(execCalls[0]?.cmd[0]).toBe('osascript')
-    expect(execCalls[0]?.cmd.join(' ')).toContain('iTerm')
-    expect(execCalls[0]?.options?.timeoutMs).toBe(5000)
   })
 })
 
-import type { HerdrPane } from '../../src/herdr/herdrClient'
+import type { RexPane } from '../../src/rex/rexClient'
 import { ConflictError, BadRequestError } from '../../src/services/errors'
 import { attachSession, detachSession } from '../../src/services/sessionService'
 import * as appSettingsRepo from '../../src/db/appSettingsRepo'
 import { WIP_LIMIT_ENABLED_KEY, WIP_LIMIT_KEY } from '../../src/services/wipLimitService'
 
-function pane(paneId: string, agentStatus: HerdrPane['agentStatus'] = 'working'): HerdrPane {
+function pane(paneId: string, agentStatus: RexPane['agentStatus'] = 'working'): RexPane {
   const [workspaceId = 'w'] = paneId.split(':')
   return { paneId, tabId: `${workspaceId}:t1`, workspaceId, agentStatus }
 }
 
-function clientWithPanes(panes: HerdrPane[], snapshotError: Error | null = null): HerdrClient {
+function clientWithPanes(panes: RexPane[], snapshotError: Error | null = null): RexClient {
   return {
     ...fakeClient([]),
     snapshot: async () => {
@@ -132,14 +91,14 @@ describe('attachSession', () => {
     expect(result.dispatchedAt).not.toBeNull()
   })
 
-  test('throws NotFoundError for a missing todo and for a pane herdr does not know', async () => {
+  test('throws NotFoundError for a missing todo and for a pane rex does not know', async () => {
     const todo = todoRepo.create(db, { title: 'x' })
     const client = clientWithPanes([pane('w1:p1')])
     await expect(attachSession(db, client, 999, { paneId: 'w1:p1' })).rejects.toThrow(NotFoundError)
     await expect(attachSession(db, client, todo.id, { paneId: 'nope' })).rejects.toThrow(NotFoundError)
   })
 
-  test('rejects tab/workspace ids that disagree with herdr', async () => {
+  test('rejects tab/workspace ids that disagree with rex', async () => {
     const todo = todoRepo.create(db, { title: 'x' })
     const client = clientWithPanes([pane('w1:p1')])
     await expect(
@@ -151,7 +110,7 @@ describe('attachSession', () => {
     expect(todoRepo.getById(db, todo.id)?.herdrPaneId).toBeNull()
   })
 
-  test('refuses a pane where herdr detects no agent', async () => {
+  test('refuses a pane where rex detects no agent', async () => {
     const todo = todoRepo.create(db, { title: 'x' })
     const client = clientWithPanes([pane('w1:p1', 'unknown')])
     const err = await attachSession(db, client, todo.id, { paneId: 'w1:p1' }).catch((e) => e)
@@ -220,16 +179,16 @@ describe('attachSession', () => {
     expect(err.message).toContain('紐づけできません')
   })
 
-  test('propagates a herdr failure without touching the todo', async () => {
+  test('propagates a rex failure without touching the todo', async () => {
     const todo = todoRepo.create(db, { title: 'x' })
-    const client = clientWithPanes([], new Error('herdr down'))
-    await expect(attachSession(db, client, todo.id, { paneId: 'w1:p1' })).rejects.toThrow('herdr down')
+    const client = clientWithPanes([], new Error('rex down'))
+    await expect(attachSession(db, client, todo.id, { paneId: 'w1:p1' })).rejects.toThrow('rex down')
     expect(todoRepo.getById(db, todo.id)?.herdrPaneId).toBeNull()
   })
 })
 
 describe('detachSession', () => {
-  test('clears the linkage but keeps dispatchedAt, and never talks to herdr', () => {
+  test('clears the linkage but keeps dispatchedAt, and never talks to rex', () => {
     const todo = todoRepo.create(db, { title: 'x' })
     todoRepo.markDispatched(db, todo.id, { herdrWorkspaceId: 'w1', herdrTabId: 'w1:t1', herdrPaneId: 'w1:p1' })
 

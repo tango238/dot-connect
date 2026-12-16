@@ -32,7 +32,7 @@ function registerTodoTools(server: McpServer, client: DotConnectClient): void {
     'list_todos',
     {
       description:
-        'TODO一覧を取得する。status/milestoneIdで絞り込み可能。各TODOにはworkspacePath(herdr投入時の作業ディレクトリ、未設定ならnull)、additionalWorkspacePaths(投入時に --add-dir で一緒に渡す追加の作業ディレクトリ、無ければ空配列)とmodel(投入時に使うClaude Codeのモデル、未設定ならnull=既定モデル)が含まれる。',
+        'TODO一覧を取得する。status/milestoneIdで絞り込み可能。各TODOにはworkspacePath(Rex投入時の作業ディレクトリ、未設定ならnull)、additionalWorkspacePaths(投入時に --add-dir で一緒に渡す追加の作業ディレクトリ、無ければ空配列)とmodel(投入時に使うClaude Codeのモデル、未設定ならnull=既定モデル)が含まれる。',
       inputSchema: todoTools.listTodosShape,
     },
     (args) => todoTools.listTodos(client, args)
@@ -41,7 +41,7 @@ function registerTodoTools(server: McpServer, client: DotConnectClient): void {
     'create_todo',
     {
       description:
-        '新しいTODOを作成する。workspacePathは作成時点では任意だが、herdrへの投入(dispatch)には必須になるので、投入先が決まっているなら作成時に設定しておくとよい。複数のディレクトリにまたがる作業なら、主となる1つをworkspacePathに、残りをadditionalWorkspacePathsに入れる。modelは投入時に起動するモデルを指定する(opus/sonnet/haiku/fableはClaude Code、codexはCodex CLI。任意、未指定ならClaude Codeの既定モデル)。',
+        '新しいTODOを作成する。workspacePathは作成時点では任意だが、Rexへの投入(dispatch)には必須になるので、投入先が決まっているなら作成時に設定しておくとよい。複数のディレクトリにまたがる作業なら、主となる1つをworkspacePathに、残りをadditionalWorkspacePathsに入れる。modelは投入時に起動するモデルを指定する(opus/sonnet/haiku/fableはClaude Code、codexはCodex CLI。任意、未指定ならClaude Codeの既定モデル)。',
       inputSchema: todoTools.createTodoShape,
     },
     (args) => todoTools.createTodo(client, args)
@@ -50,7 +50,7 @@ function registerTodoTools(server: McpServer, client: DotConnectClient): void {
     'update_todo',
     {
       description:
-        'TODOのtitle/description/milestoneId/workspacePath/additionalWorkspacePaths/model/dispatchModeを更新する。workspacePathとmodelはどちらもnullでクリアできるが、workspacePathをクリアしたままでは投入(dispatch)できない点に注意。dispatchModeは herdr に投入する TODO か自分でやる TODO かの明示指定(herdr/self、nullで自動)。',
+        'TODOのtitle/description/milestoneId/workspacePath/additionalWorkspacePaths/model/dispatchModeを更新する。workspacePathとmodelはどちらもnullでクリアできるが、workspacePathをクリアしたままでは投入(dispatch)できない点に注意。dispatchModeは Rex に投入する TODO か自分でやる TODO かの明示指定(herdr(Rex に投入する。値は互換のため旧名のまま)/self、nullで自動)。',
       inputSchema: todoTools.updateTodoShape,
     },
     (args) => todoTools.updateTodo(client, args)
@@ -74,7 +74,7 @@ function registerTodoTools(server: McpServer, client: DotConnectClient): void {
     'link_todo_session',
     {
       description:
-        '既に動いている herdr のセッション(ペイン)を TODO の herdr セッションとして紐づける。herdr のペイン内で起動された Claude Code から呼ぶと、paneId を省略しても自分自身のペイン(環境変数 HERDR_PANE_ID)が紐づく。紐づけると dot-connect 側で「セッションを開く」・状態同期・WIP の数え方・完了時の close が投入したセッションと同じように効く。ペインが herdr に無い/エージェント未検知、別TODOに紐づき済み、TODO が完了済み・Grill 中・別の生きたセッション持ち、WIP 上限到達のときはエラー。',
+        '既に動いている Rex のセッション(ペイン)を TODO の Rex セッションとして紐づける。Rex のペイン内で起動された Claude Code から呼ぶと、paneId を省略しても自分自身のペイン(環境変数 REX_BLOCK)が紐づく。紐づけると dot-connect 側で「セッションを開く」・状態同期・WIP の数え方・完了時の close が投入したセッションと同じように効く。ペインが Rex に無い/エージェント未検知、別TODOに紐づき済み、TODO が完了済み・Grill 中・別の生きたセッション持ち、WIP 上限到達のときはエラー。',
       inputSchema: todoTools.linkTodoSessionShape,
     },
     (args) => todoTools.linkTodoSession(client, args)
@@ -83,7 +83,7 @@ function registerTodoTools(server: McpServer, client: DotConnectClient): void {
     'unlink_todo_session',
     {
       description:
-        'TODO から herdr セッションの紐づけだけを外す(herdr のペインは閉じない)。link_todo_session で付け間違えたときの訂正用。紐づいていなければ何もせず TODO を返す。',
+        'TODO から Rex セッションの紐づけだけを外す(Rex のペインは閉じない)。link_todo_session で付け間違えたときの訂正用。紐づいていなければ何もせず TODO を返す。',
       inputSchema: todoTools.idOnlyShape,
     },
     (args) => todoTools.unlinkTodoSession(client, args)

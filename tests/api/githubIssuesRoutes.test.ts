@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import * as milestoneRepo from '../../src/db/milestoneRepo'
 import * as todoRepo from '../../src/db/todoRepo'
-import type { ExecFn } from '../../src/herdr/exec'
+import type { ExecFn } from '../../src/rex/exec'
 import { createTestApp, readJson } from './testApp'
 
 const REPO = 'acme/my-app'

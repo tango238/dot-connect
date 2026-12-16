@@ -1,7 +1,7 @@
 // Entry point: wires navigation, loads initial data, and drives the 10s
-// herdr status poll. Each page module owns its own rendering + actions.
+// rex status poll. Each page module owns its own rendering + actions.
 
-import { applyLiveSnapshot, loadLiveSnapshot, loadInitial, refreshHerdrStatus, refreshStalePullRequests, syncHerdrThenRefreshTodos } from './data.js'
+import { applyLiveSnapshot, loadLiveSnapshot, loadInitial, refreshRexStatus, refreshStalePullRequests, syncRexThenRefreshTodos } from './data.js'
 import { createLiveRefresh } from './lib/liveRefresh.js'
 import { initIssueImportDialog } from './issueImportDialog.js'
 import { initLabelManager } from './labelManager.js'
@@ -47,7 +47,7 @@ function renderActivePage() {
 }
 
 function renderSidebar() {
-  const { todos, milestones, herdr } = getState()
+  const { todos, milestones, rex } = getState()
   $('#count-todos').textContent = todos.filter((t) => t.status !== 'done').length
   $('#count-ms').textContent = milestones.filter((m) => m.status !== 'done').length
   // 「目標」の横に今日完了した TODO の数(見ている人のローカル日付で数える)
@@ -58,12 +58,12 @@ function renderSidebar() {
   doneEl.classList.toggle('active', done.active)
   const count = managedSessionCount()
   $('#hs-count').textContent = count
-  $('#hs-conn').textContent = herdr.connected ? '接続中' : '未接続'
-  $('#hs-pulse').classList.toggle('disconnected', !herdr.connected)
+  $('#hs-conn').textContent = rex.connected ? '接続中' : '未接続'
+  $('#hs-pulse').classList.toggle('disconnected', !rex.connected)
   // The detail text is hidden while the sidebar is collapsed (see
   // .sidebar-collapsed .hs-detail), so mirror it into a title attribute —
   // that's the only way to still see connection status at a glance.
-  $('#herdr-status').title = `herdr ${herdr.connected ? '接続中' : '未接続'} / ${count}件を管理中`
+  $('#rex-status').title = `Rex ${rex.connected ? '接続中' : '未接続'} / ${count}件を管理中`
   renderWipMeter(count)
   renderSideMilestones()
   refreshPomodoroLabel()
@@ -161,9 +161,9 @@ async function pollTick() {
   if (hasOpenTodoForm() || hasOpenMilestoneForm()) return
   try {
     if (hasLinkedSession()) {
-      await syncHerdrThenRefreshTodos()
+      await syncRexThenRefreshTodos()
     }
-    await refreshHerdrStatus()
+    await refreshRexStatus()
   } catch (err) {
     toastError(err.message)
   }

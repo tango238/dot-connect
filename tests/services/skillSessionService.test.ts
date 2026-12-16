@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ExecFn } from '../../src/herdr/exec'
-import type { CreatedWorkspace, HerdrClient, HerdrSnapshot } from '../../src/herdr/herdrClient'
+import type { CreatedWorkspace, RexClient, RexSnapshot } from '../../src/rex/rexClient'
 import { ConflictError } from '../../src/services/errors'
 import { installSkill } from '../../src/services/skillInstallService'
 import {
@@ -22,14 +21,13 @@ interface Calls {
   runInPane: { paneId: string; command: string }[]
   submitPrompt: { paneId: string; text: string }[]
   sendText: { paneId: string; text: string }[]
-  focusTab: string[]
+  focusSession: string[]
   closeWorkspace: string[]
-  exec: string[][]
 }
 
 const workspace: CreatedWorkspace = { workspaceId: 'w7', tabId: 'w7:t1', paneId: 'w7:p1' }
 
-function idleSnapshot(): HerdrSnapshot {
+function idleSnapshot(): RexSnapshot {
   return { panes: [{ ...workspace, agentStatus: 'idle' }] }
 }
 
@@ -42,7 +40,7 @@ const TRUST_DIALOG_TEXT = `
  Enter to confirm · Esc to cancel
 `
 
-function fakeClient(calls: Calls, snapshot: HerdrSnapshot = idleSnapshot()): HerdrClient {
+function fakeClient(calls: Calls, snapshot: RexSnapshot = idleSnapshot()): RexClient {
   return {
     snapshot: async () => snapshot,
     createWorkspace: async (params) => {
@@ -60,8 +58,8 @@ function fakeClient(calls: Calls, snapshot: HerdrSnapshot = idleSnapshot()): Her
       calls.sendText.push({ paneId, text })
     },
     readPane: async () => '',
-    focusTab: async (tabId) => {
-      calls.focusTab.push(tabId)
+    focusSession: async ({ tabId }) => {
+      calls.focusSession.push(tabId)
     },
     closeWorkspace: async (workspaceId) => {
       calls.closeWorkspace.push(workspaceId)
@@ -78,7 +76,7 @@ beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), 'dot-connect-skill-session-'))
   skillsDir = join(tmp, 'skills')
   notesDir = join(tmp, 'notes')
-  calls = { createWorkspace: [], runInPane: [], submitPrompt: [], sendText: [], focusTab: [], closeWorkspace: [], exec: [] }
+  calls = { createWorkspace: [], runInPane: [], submitPrompt: [], sendText: [], focusSession: [], closeWorkspace: [] }
 })
 
 afterEach(() => {
@@ -86,16 +84,10 @@ afterEach(() => {
 })
 
 function options(overrides: Partial<SkillSessionOptions> = {}): SkillSessionOptions {
-  const exec: ExecFn = async (cmd) => {
-    calls.exec.push(cmd)
-    return { stdout: '', stderr: '', exitCode: 0 }
-  }
   return {
     claudeBin: 'claude',
     claudeSkillsDir: skillsDir,
     notesDir,
-    terminalApp: null,
-    exec,
     agentReadyTimeoutMs: 50,
     pollIntervalMs: 1,
     sleep: async () => undefined,
@@ -116,17 +108,11 @@ describe('startSkillSession', () => {
     expect(calls.sendText).toEqual([{ paneId: 'w7:p1', text: SKILL_INVOCATION_TEXT }])
     expect(SKILL_INVOCATION_TEXT).toBe('/dot-connect ')
     expect(calls.submitPrompt).toHaveLength(0)
-    expect(calls.focusTab).toEqual(['w7:t1'])
+    expect(calls.focusSession).toEqual(['w7:t1'])
     expect(calls.closeWorkspace).toHaveLength(0)
   })
 
-  test('activates the terminal app when one is configured', async () => {
-    installSkill(skillsDir)
-    await startSkillSession(fakeClient(calls), options({ terminalApp: 'Ghostty' }))
-    expect(calls.exec).toEqual([['osascript', '-e', 'tell application "Ghostty" to activate']])
-  })
-
-  test('refuses with skill_not_installed before touching herdr', async () => {
+  test('refuses with skill_not_installed before touching rex', async () => {
     const err = await startSkillSession(fakeClient(calls), options()).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ConflictError)
     expect((err as ConflictError).data).toMatchObject({ code: 'skill_not_installed' })
@@ -144,7 +130,7 @@ describe('startSkillSession', () => {
     installSkill(skillsDir)
     const sendKeysCalls: string[][] = []
     const base = fakeClient(calls)
-    const client: HerdrClient = {
+    const client: RexClient = {
       ...base,
       // blocked on the trust dialog until it is accepted, idle afterwards
       snapshot: async () => ({
@@ -158,14 +144,14 @@ describe('startSkillSession', () => {
 
     await startSkillSession(client, options())
 
-    expect(sendKeysCalls).toEqual([['Down', 'Enter']])
+    expect(sendKeysCalls).toEqual([['down', 'enter']])
     expect(calls.sendText).toEqual([{ paneId: 'w7:p1', text: SKILL_INVOCATION_TEXT }])
   })
 
   test('only presses Enter when the dialog already has Yes selected', async () => {
     installSkill(skillsDir)
     const sendKeysCalls: string[][] = []
-    const client: HerdrClient = {
+    const client: RexClient = {
       ...fakeClient(calls),
       snapshot: async () => ({
         panes: [{ ...workspace, agentStatus: sendKeysCalls.length ? 'idle' : 'blocked' }],
@@ -176,13 +162,13 @@ describe('startSkillSession', () => {
       },
     }
     await startSkillSession(client, options())
-    expect(sendKeysCalls).toEqual([['Enter']])
+    expect(sendKeysCalls).toEqual([['enter']])
   })
 
   test('leaves any other blocking dialog alone and gives up', async () => {
     installSkill(skillsDir)
     const sendKeysCalls: string[][] = []
-    const client: HerdrClient = {
+    const client: RexClient = {
       ...fakeClient(calls, { panes: [{ ...workspace, agentStatus: 'blocked' }] }),
       readPane: async () => 'Do you want to allow Bash(rm -rf)?\n ❯ Yes\n   No',
       sendKeys: async (_paneId, ...keys) => {
@@ -204,7 +190,7 @@ describe('startSkillSession', () => {
 
   test('a failed focus is not an error: the session is already usable', async () => {
     installSkill(skillsDir)
-    const client = { ...fakeClient(calls), focusTab: async () => { throw new Error('no tab') } }
+    const client = { ...fakeClient(calls), focusSession: async () => { throw new Error('no tab') } }
     await expect(startSkillSession(client, options())).resolves.toEqual(workspace)
     expect(calls.closeWorkspace).toHaveLength(0)
   })
@@ -234,7 +220,7 @@ describe('startAdhocSession', () => {
     expect(calls.runInPane).toEqual([{ paneId: 'w7:p1', command: 'claude' }])
     expect(calls.sendText).toHaveLength(0)
     expect(calls.submitPrompt).toHaveLength(0)
-    expect(calls.focusTab).toEqual(['w7:t1'])
+    expect(calls.focusSession).toEqual(['w7:t1'])
     // 作業セッションなので、スキルの記録ファイル置き場は作らない。
     expect(existsSync(notesDir)).toBe(false)
   })

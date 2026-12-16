@@ -14,10 +14,9 @@ describe('loadConfig', () => {
     const config = loadConfig({})
     expect(config.port).toBe(5757)
     expect(config.dbPath).toBe(join(PROJECT_ROOT, 'data', 'dot-connect.db'))
-    expect(config.herdrBin).toBe('herdr')
+    expect(config.rexBin).toEndWith('rex')
     expect(config.claudeBin).toBe('claude')
     expect(config.codexBin).toBe('codex')
-    expect(config.terminalApp).toBeNull()
     expect(config.host).toBe('127.0.0.1')
     expect(config.apiToken).toBeNull()
     expect(config.allowedModels).toEqual(['opus', 'sonnet', 'haiku', 'fable', 'codex'])
@@ -42,11 +41,10 @@ describe('loadConfig', () => {
     const config = loadConfig({
       PORT: '8080',
       DB_PATH: '/tmp/x.db',
-      HERDR_BIN: '/opt/herdr',
+      REX_BIN: '/opt/rex',
       CLAUDE_BIN: '/opt/claude',
       CODEX_BIN: '/opt/codex',
       GH_BIN: '/opt/gh',
-      TERMINAL_APP: 'iTerm',
       HOST: '127.0.0.1',
       DOT_CONNECT_API_TOKEN: 'secret-token',
       DOT_CONNECT_NOTES_DIR: '/tmp/notes',
@@ -56,12 +54,11 @@ describe('loadConfig', () => {
     expect(config).toEqual({
       port: 8080,
       dbPath: '/tmp/x.db',
-      herdrBin: '/opt/herdr',
-      herdrCheckIntervalMs: 86400_000,
+      rexBin: '/opt/rex',
+      rexCheckIntervalMs: 86400_000,
       claudeBin: '/opt/claude',
       codexBin: '/opt/codex',
       ghBin: '/opt/gh',
-      terminalApp: 'iTerm',
       host: '127.0.0.1',
       apiToken: 'secret-token',
       allowedModels: ['opus', 'sonnet', 'haiku', 'fable', 'codex'],
@@ -88,16 +85,6 @@ describe('loadConfig', () => {
 
   test('throws for a non-positive PORT', () => {
     expect(() => loadConfig({ PORT: '0' })).toThrow()
-  })
-
-  test('ignores a TERMINAL_APP value with unsafe characters and treats it as unset', () => {
-    const config = loadConfig({ TERMINAL_APP: 'iTerm"; do shell script "rm -rf /' })
-    expect(config.terminalApp).toBeNull()
-  })
-
-  test('accepts a TERMINAL_APP value with letters, digits, spaces, dots, and hyphens', () => {
-    const config = loadConfig({ TERMINAL_APP: 'Warp-Terminal 2.0' })
-    expect(config.terminalApp).toBe('Warp-Terminal 2.0')
   })
 
   test('treats an unset DOT_CONNECT_API_TOKEN as disabled (null)', () => {
@@ -205,10 +192,10 @@ describe('isLoopbackHost', () => {
   })
 })
 
-test('Herdr check interval defaults to 24h and validates overrides', () => {
-  expect(loadConfig({}).herdrCheckIntervalMs).toBe(86400_000)
-  expect(loadConfig({ DOT_CONNECT_HERDR_CHECK_INTERVAL_MS: '60000' }).herdrCheckIntervalMs).toBe(60000)
+test('Rex check interval defaults to 24h and validates overrides', () => {
+  expect(loadConfig({}).rexCheckIntervalMs).toBe(86400_000)
+  expect(loadConfig({ DOT_CONNECT_REX_CHECK_INTERVAL_MS: '60000' }).rexCheckIntervalMs).toBe(60000)
   for (const value of ['0', '-1', 'abc', '1.5', '2592000001']) {
-    expect(() => loadConfig({ DOT_CONNECT_HERDR_CHECK_INTERVAL_MS: value })).toThrow(/CHECK_INTERVAL/)
+    expect(() => loadConfig({ DOT_CONNECT_REX_CHECK_INTERVAL_MS: value })).toThrow(/CHECK_INTERVAL/)
   }
 })

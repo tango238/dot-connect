@@ -50,10 +50,10 @@ const ID = '\\d+'
 // routes, new sub-resources) is unreachable via a token until explicitly
 // added here — the opposite of what a blocklist would do.
 //
-// One entry below is not pure CRUD: `complete` also closes the todo's herdr
+// One entry below is not pure CRUD: `complete` also closes the todo's rex
 // workspace (see todoCompletionService.ts). It cannot start anything, and it
 // refuses to close a pane it has not just confirmed to be idle or done, but
-// it is the one endpoint here that reaches herdr at all — keep that in mind
+// it is the one endpoint here that reaches rex at all — keep that in mind
 // before widening this list.
 const ALLOWED_ENDPOINTS: readonly AllowedEndpoint[] = [
   { method: 'GET', pattern: /^\/api\/todos\/?$/ },
@@ -62,8 +62,8 @@ const ALLOWED_ENDPOINTS: readonly AllowedEndpoint[] = [
   { method: 'POST', pattern: new RegExp(`^/api/todos/${ID}/complete$`) },
   { method: 'POST', pattern: new RegExp(`^/api/todos/${ID}/reopen$`) },
   { method: 'DELETE', pattern: new RegExp(`^/api/todos/${ID}$`) },
-  // herdr セッションの紐づけ/解除。起動(dispatch)ではなく、既に動いている
-  // ペインの ID を記録するだけなので、herdr のペイン内で動く Claude Code が
+  // Rex セッションの紐づけ/解除。起動(dispatch)ではなく、既に動いている
+  // ペインの ID を記録するだけなので、Rex のペイン内で動く Claude Code が
   // MCP/トークン経由で自分自身を TODO に紐づけられるよう許可する。
   // 紐づけた先は complete で閉じられうる(README「安全上の注意」)。
   { method: 'POST', pattern: new RegExp(`^/api/todos/${ID}/session$`) },

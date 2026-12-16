@@ -6,7 +6,7 @@ import { createCapabilitiesRoutes } from './capabilitiesRoutes'
 import { csrfProtection } from './csrf'
 import type { AppDependencies } from './dependencies'
 import { createGithubIssuesRoutes } from './githubIssuesRoutes'
-import { createHerdrRoutes } from './herdrRoutes'
+import { createRexRoutes } from './rexRoutes'
 import { createLabelsRoutes } from './labelsRoutes'
 import { createMilestonesRoutes } from './milestonesRoutes'
 import { createModelsRoutes } from './modelsRoutes'
@@ -48,7 +48,7 @@ export function createApiRoutes(deps: AppDependencies): Hono {
   app.route('/milestones', createMilestonesRoutes(deps))
   app.route('/labels', createLabelsRoutes(deps))
   app.route('/reports', createReportsRoutes(deps))
-  app.route('/herdr', createHerdrRoutes(deps))
+  app.route('/herdr', createRexRoutes(deps))
   app.route('/prompts', createPromptsRoutes(deps))
   app.route('/workspaces', createWorkspacesRoutes(deps))
   app.route('/models', createModelsRoutes(deps))

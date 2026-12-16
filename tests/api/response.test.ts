@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
-import { HerdrCommandError } from '../../src/herdr/herdrClient'
+import { RexCommandError } from '../../src/rex/rexClient'
 import { BadRequestError, ConflictError, NotFoundError } from '../../src/services/errors'
 import { ValidationError } from '../../src/api/validation'
 import { fail, handle, ok } from '../../src/api/response'
@@ -64,14 +64,14 @@ describe('handle error mapping', () => {
     expect(body.remaining).toBe(2)
   })
 
-  test('maps HerdrCommandError to 502 with a message identifying herdr as the cause', async () => {
+  test('maps RexCommandError to 502 with a message identifying rex as the cause', async () => {
     const app = appWithRoute(async () => {
-      throw new HerdrCommandError("herdr command 'herdr pane run w1:p1 claude' failed (exit 1): boom")
+      throw new RexCommandError("rex command 'rex pane run w1:p1 claude' failed (exit 1): boom")
     })
     const res = await app.request('/x')
     expect(res.status).toBe(502)
     const body = (await res.json()) as { error: string }
-    expect(body.error).toContain('herdrコマンドに失敗しました')
+    expect(body.error).toContain('Rexコマンドに失敗しました')
     expect(body.error).toContain('boom')
   })
 

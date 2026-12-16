@@ -11,9 +11,9 @@ import * as weekQueueRepo from '../../src/db/weekQueueRepo'
 import type {
   CreateWorkspaceParams,
   CreatedWorkspace,
-  HerdrClient,
-  HerdrSnapshot,
-} from '../../src/herdr/herdrClient'
+  RexClient,
+  RexSnapshot,
+} from '../../src/rex/rexClient'
 import { dispatchTodo } from '../../src/services/dispatchService'
 import { BadRequestError, ConflictError, NotFoundError } from '../../src/services/errors'
 import {
@@ -26,7 +26,7 @@ import {
   type GrillOptions,
   startGrill,
 } from '../../src/services/grillService'
-import { herdrWorkspaceLabel } from '../../src/services/herdrWorkspaceLabel'
+import { rexWorkspaceLabel } from '../../src/services/rexWorkspaceLabel'
 import { WIP_LIMIT_ENABLED_KEY, WIP_LIMIT_KEY } from '../../src/services/wipLimitService'
 
 let db: Database
@@ -45,7 +45,7 @@ afterEach(() => {
 
 const WORKSPACE: CreatedWorkspace = { workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' }
 
-interface FakeClient extends HerdrClient {
+interface FakeClient extends RexClient {
   readonly createWorkspaceCalls: CreateWorkspaceParams[]
   readonly runInPaneCalls: { paneId: string; command: string }[]
   readonly submitPromptCalls: { paneId: string; text: string }[]
@@ -60,7 +60,7 @@ function fakeClient(): FakeClient {
   const client: FakeClient = {
     createWorkspaceCalls: [], runInPaneCalls: [], submitPromptCalls: [], closeWorkspaceCalls: [],
     paneAlive: true, snapshotError: null, failRunInPane: false,
-    async snapshot(): Promise<HerdrSnapshot> {
+    async snapshot(): Promise<RexSnapshot> {
       if (client.snapshotError) throw client.snapshotError
       if (!client.paneAlive) return { panes: [] }
       const agentStatus = client.submitPromptCalls.length ? 'working' : 'idle'
@@ -72,7 +72,7 @@ function fakeClient(): FakeClient {
     },
     async runInPane(paneId, command) {
       client.runInPaneCalls.push({ paneId, command })
-      if (client.failRunInPane) throw new Error('herdr pane run failed')
+      if (client.failRunInPane) throw new Error('rex pane run failed')
     },
     async submitPrompt(paneId, text) {
       client.submitPromptCalls.push({ paneId, text })
@@ -81,7 +81,7 @@ function fakeClient(): FakeClient {
     async sendKeys() {},
     async sendText() {},
     async readPane() { return '' },
-    async focusTab() {},
+    async focusSession() {},
     async closeWorkspace(workspaceId) { client.closeWorkspaceCalls.push(workspaceId) },
   }
   return client
@@ -122,7 +122,7 @@ describe('startGrill', () => {
     expect(readFileSync(join(dir, 'TODO.md'), 'utf8')).toBe('# Fix login\n\nIt breaks\n')
     expect(readFileSync(join(dir, 'GRILL.md'), 'utf8')).toContain('GRILLED.md')
     expect(client.createWorkspaceCalls).toEqual([
-      { cwd: dir, label: herdrWorkspaceLabel({ id: todo.id, title: 'Grill Fix login' }) },
+      { cwd: dir, label: rexWorkspaceLabel({ id: todo.id, title: 'Grill Fix login' }) },
     ])
     expect(client.runInPaneCalls).toEqual([{ paneId: 'w1:p1', command: 'claude --permission-mode acceptEdits' }])
     expect(client.submitPromptCalls).toEqual([{ paneId: 'w1:p1', text: GRILL_START_PROMPT }])
@@ -179,7 +179,7 @@ describe('startGrill', () => {
     const todo = todoRepo.create(db, { title: 't' })
     const client = fakeClient()
     client.failRunInPane = true
-    await expect(startGrill(db, client, todo.id, options())).rejects.toThrow('herdr pane run failed')
+    await expect(startGrill(db, client, todo.id, options())).rejects.toThrow('rex pane run failed')
 
     expect(client.closeWorkspaceCalls).toEqual(['w1'])
     expect(existsSync(grillDirFor(grillRoot, todo.id))).toBe(false)
@@ -231,7 +231,7 @@ describe('finishGrill', () => {
     expect(existsSync(dir)).toBe(false)
   })
 
-  test('switches a todo already queued as 自分でやる to herdr once it is Grilled', async () => {
+  test('switches a todo already queued as 自分でやる to rex once it is Grilled', async () => {
     const { todo, client, dir } = await grilling()
     // Grill 前に「目標に登録」すると自分でやるタスク(dispatch=false)として入る
     weekQueueRepo.add(db, '2026-11-02', todo.id, false)
@@ -297,9 +297,9 @@ describe('finishGrill', () => {
     expect(existsSync(dir)).toBe(false)
   })
 
-  test('without a result, fails closed when herdr cannot be asked', async () => {
+  test('without a result, fails closed when rex cannot be asked', async () => {
     const { todo, client, dir } = await grilling()
-    client.snapshotError = new Error('herdr down')
+    client.snapshotError = new Error('rex down')
 
     const err = await finishGrill(db, client, todo.id, options()).catch((e: unknown) => e)
 

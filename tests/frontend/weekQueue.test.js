@@ -28,7 +28,7 @@ describe('dispatchReadiness', () => {
     expect(dispatchReadiness(ready(1, { status: 'done' }))).toBe('完了済み')
     expect(dispatchReadiness(ready(1, { grillDir: '/g' }))).toContain('Grill 中')
     expect(dispatchReadiness(ready(1, { sessionState: 'working' }))).toBe('実行中')
-    // Grill は内容を詰める手段で、投入の条件ではない(herdr か自分かは TODO 側の判定)
+    // Grill は内容を詰める手段で、投入の条件ではない(Rex か自分かは TODO 側の判定)
     expect(dispatchReadiness(ready(1, { grilledAt: null }))).toBeNull()
     expect(dispatchReadiness(ready(1, { queueDispatch: false }))).toContain('自分でやる')
     expect(dispatchReadiness(ready(1, { workspacePath: null }))).toContain('作業ディレクトリ')
@@ -71,8 +71,8 @@ describe('autoRunPlan', () => {
 })
 
 describe('queueModeLabel', () => {
-  test('herdr rows and 自分 rows get their label; done rows get none', () => {
-    expect(queueModeLabel(ready(1))).toMatchObject({ mode: 'herdr', label: 'herdr' })
+  test('rex rows and 自分 rows get their label; done rows get none', () => {
+    expect(queueModeLabel(ready(1))).toMatchObject({ mode: 'herdr', label: 'Rex' })
     expect(queueModeLabel(ready(1, { queueDispatch: false }))).toMatchObject({ mode: 'self', label: '自分' })
     expect(queueModeLabel(ready(1, { status: 'done' }))).toBeNull()
     expect(queueModeLabel(null)).toBeNull()
@@ -81,7 +81,7 @@ describe('queueModeLabel', () => {
 
 describe('queueDispatch flag', () => {
   test('a row marked 自分でやる is never a candidate, even when grilled and ready', () => {
-    expect(dispatchReadiness(ready(1, { queueDispatch: false }))).toContain('herdr に投入しない')
+    expect(dispatchReadiness(ready(1, { queueDispatch: false }))).toContain('Rex に投入しない')
     const queue = [ready(1, { queueDispatch: false }), ready(2)]
     const plan = autoRunPlan(queue, queue, { wipLimit: 3, autoRunBuffer: 1 })
     expect(plan.candidate.id).toBe(2)

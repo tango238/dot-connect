@@ -1,7 +1,7 @@
 # dot-connect
 
-TODO管理 + マイルストーン管理 + herdr連携のローカルWebアプリ。TODOをそのまま
-herdr上のClaude Code / Codex CLIセッションとして投入(dispatch)し、進捗を
+TODO管理 + マイルストーン管理 + Rex連携のローカルWebアプリ。TODOをそのまま
+Rex上のClaude Code / Codex CLIセッションとして投入(dispatch)し、進捗を
 同じ画面で追える。ブラウザ版と、同じUIを同梱したデスクトップアプリ(Tauri)
 の2形態で動く。
 
@@ -13,7 +13,7 @@ herdr上のClaude Code / Codex CLIセッションとして投入(dispatch)し、
 | --- |
 | ![目標](docs/images/report.png) |
 
-| 自動投入の確認(herdr へ投入する前に必ず許可を取る) | TODO一覧(Grilled 済みは枠と背景が変わり「目標に登録」が出る) |
+| 自動投入の確認(Rex へ投入する前に必ず許可を取る) | TODO一覧(Grilled 済みは枠と背景が変わり「目標に登録」が出る) |
 | --- | --- |
 | ![自動投入の確認](docs/images/auto-run.png) | ![TODO一覧](docs/images/todos.png) |
 
@@ -34,7 +34,7 @@ herdr上のClaude Code / Codex CLIセッションとして投入(dispatch)し、
 
 ## 使い方(1週間の流れ)
 
-「やることを集めて、詰めて、今週分を並べ、herdr に流す」が基本の流れ。
+「やることを集めて、詰めて、今週分を並べ、Rex に流す」が基本の流れ。
 
 1. **`/dot-connect` でやることをざっくりまとめる** — Claude Code で `/dot-connect`
    スキルを呼び、依頼文やメモを貼る。スキルが TODO とマイルストーンに分解して
@@ -46,26 +46,26 @@ herdr上のClaude Code / Codex CLIセッションとして投入(dispatch)し、
    クリック)か新規フォームで、緊急度と重要度を 1〜5 で付ける。一覧・計画・
    スケジュールの並びに効き、「緊5 重3」のバッジで見える。マイルストーンにも
    同じ 2 軸がある。
-4. **プロンプトを作成 で詳細を詰める** — TODO 行の「プロンプトを作成」で herdr のセッションが
+4. **プロンプトを作成 で詳細を詰める** — TODO 行の「プロンプトを作成」で Rex のセッションが
    開き、Claude Code が質問しながら内容を固める。固まったら「Grilled」を押すと
    TODO のタイトルと説明が整理した内容に置き換わり、行の枠と背景がアクセント色に
    なる(Grilled 済み)。
 5. **今週終わらせるタスクに追加** — Grilled 済みの行に出る「目標に登録」を押すと、
    目標ページの「今週終わらせるタスク」に並ぶ。期日が無ければその週の日曜が
    付く。目標ページの「目標を生成」でも、今週が期日・期限超過・緊急度か重要度が
-   高い TODO をまとめて拾える。herdr でやるか自分でやるかは TODO 側で決まる:
-   作業ディレクトリがあるか Grilled 済みなら「herdr」、どちらも無ければ
+   高い TODO をまとめて拾える。Rex でやるか自分でやるかは TODO 側で決まる:
+   作業ディレクトリがあるか Grilled 済みなら「Rex」、どちらも無ければ
    「自分でやる」として入る(Grill 前の行にも控えめな「目標に登録」がある)。
-   TODO 詳細の「投入先」で「herdr に投入」「自分でやる」を明示もできる。
-   目標ページの行には「herdr」「自分」の印が付くだけで切り替えはしない。
+   TODO 詳細の「投入先」で「Rex に投入」「自分でやる」を明示もできる。
+   目標ページの行には「Rex」「自分」の印が付くだけで切り替えはしない。
    登録したあとに作業ディレクトリ・Grilled・投入先の指定が変わると、その行の
    印も登録し直さずに切り替わる。
 6. **目標を整理して期日を設定** — 目標ページで Markdown の目標を書く(「整理する」
    が読みやすく整え、完了済みの TODO は `[x]` にする)。「今週終わらせるタスク」は ↑↓ で実行順を
    決め、各行の期日欄で期日を直す。
-7. **自動投入で順次 herdr に流す** — 一覧の「自動投入」を有効にすると、
+7. **自動投入で順次 Rex に流す** — 一覧の「自動投入」を有効にすると、
    空き枠(WIP可能数 − バッファ)がある間、上から順に投入を提案する。確認
-   ダイアログで「▶ 投入する」を押したものだけが herdr で動く(勝手には
+   ダイアログで「▶ 投入する」を押したものだけが Rex で動く(勝手には
    始めない)。急ぐものは各行の「▶ 投入」で手動でも投入できる(バッファぶんの
    枠まで)。動いているセッションはサイドバーの WIP メーターの下に並び、
    完了は TODO の「完了にする」で確定する。作業ディレクトリが git
@@ -81,8 +81,8 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
 - **TODO**: 説明・緊急度/重要度・期日・予定(開始/終了時刻)・作業ディレクトリ
   (と追加の作業ディレクトリ)・モデルを持つTODOの管理。期限切れ/最近の更新での絞り込みと並び替え、詳細
   ダイアログ(タイトルをクリック。期日は「編集」を開かなくても詳細の期限欄で
-  選ぶとすぐ保存される。今週の一覧にある TODO の期日は空にできない。「herdr 投入」
-  の「投入先」で自動 / herdr に投入 / 自分でやる を選ぶとこれもすぐ保存される)
+  選ぶとすぐ保存される。今週の一覧にある TODO の期日は空にできない。「Rex 投入」
+  の「投入先」で自動 / Rex に投入 / 自分でやる を選ぶとこれもすぐ保存される)
 - **優先順位(緊急度・重要度)**: TODO とマイルストーンの両方に、緊急度と
   重要度をそれぞれ 1〜5 で持つ(1 が最低/未設定、5 が最高)。並び順は
   「合計点が高い順、同点なら緊急度が高い順」で、TODO 一覧・スケジュールの
@@ -95,32 +95,32 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
   0〜24時のタイムライン(下記)
 - **マイルストーン / ラベル**: マイルストーンごとの進捗表示、ラベルでの
   グルーピング
-- **herdrへの投入**: TODO 一覧からは投入しない。「プロンプトを作成」→ Grilled で内容を
+- **Rexへの投入**: TODO 一覧からは投入しない。「プロンプトを作成」→ Grilled で内容を
   詰めた TODO(行の枠と背景がアクセント色になる)を「目標に登録」で目標ページの
   「今週終わらせるタスク」に入れ、そこから投入する(Grill を通していない TODO も
-  「目標に登録」できる。作業ディレクトリも Grilled も無い TODO は herdr に流さない
+  「目標に登録」できる。作業ディレクトリも Grilled も無い TODO は Rex に流さない
   「自分でやる」タスクになるが、作業ディレクトリを付ける・Grilled にする・詳細の
-  「投入先」で herdr を選ぶ、のどれかで「herdr」に切り替わる) —— 各行の「▶ 投入」
+  「投入先」で Rex を選ぶ、のどれかで「Rex」に切り替わる) —— 各行の「▶ 投入」
   (プロンプト・作業ディレクトリ・モデルを確認するダイアログ。自動投入が空けて
-  おくバッファぶんも使える)か、自動投入(下記)。投入は既存どおり herdr 上の
+  おくバッファぶんも使える)か、自動投入(下記)。投入は既存どおり Rex 上の
   Claude Code / Codex CLI セッションとして動き、進捗を同期する。投入先の
   Claude Code で pstack プラグインが有効なら、依頼文の先頭に
   `/pstack:poteto-mode ` を付けて送る(Codex への投入と、`/` で書き始めた
   依頼文には付けない)
-- **Grill**: TODOの内容をherdr上のClaude Codeとの対話で詰め、結果でタイトル・
+- **Grill**: TODOの内容をRex上のClaude Codeとの対話で詰め、結果でタイトル・
   説明を書き換える(下記)
 - **プロンプトから複数登録**: 「新規TODO」から、dot-connect スキル
-  (`/dot-connect`)を打ち込んだ Claude Code セッションを herdr に開き、依頼文を
+  (`/dot-connect`)を打ち込んだ Claude Code セッションを Rex に開き、依頼文を
   複数のTODOに分解して登録する(下記)
 - **対応してから登録**: 「新規TODO」から、テンポラリフォルダで Claude Code を
-  herdr に開く。そこで先に作業を済ませ、最後に `/dot-connect` を呼ぶと、
+  Rex に開く。そこで先に作業を済ませ、最後に `/dot-connect` を呼ぶと、
   会話を要約したタイトル・詳細で完了済みTODOとして記録する(下記)
 - **GitHub Issue の取り込み**: 「新規TODO」から、リポジトリ(`owner/repo` か
   GitHub の URL)を指定して Issue 一覧を `gh` で取得し、選んだ Issue を TODO
   として登録する(下記)
-- **herdr セッションからの紐づけ**: herdr 上で動いている Claude Code から
+- **Rex セッションからの紐づけ**: Rex 上で動いている Claude Code から
   `/dot-connect` スキル(MCP `link_todo_session` / `POST /api/todos/:id/session`)で、
-  そのセッションを TODO の herdr セッションとして紐づける。以後は投入した
+  そのセッションを TODO の Rex セッションとして紐づける。以後は投入した
   セッションと同じ扱い(「セッションを開く」・状態同期・WIP・完了時のclose)
 - **添付ファイル**: TODOへのファイル添付と、投入時に含める添付の選択
 - **作業ログ**: TODOごとのコメント(作業ログ)
@@ -160,7 +160,7 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
   チェックしたままダイアログを残す。`gh` が未インストール/未認証なら一覧の
   取得時にその理由が表示される。一度一覧したリポジトリはブラウザに記憶し
   (最大8件)、次回の入力候補になる。
-- **プロンプトから複数登録**: dot-connect が herdr にワークスペースを作り、
+- **プロンプトから複数登録**: dot-connect が Rex にワークスペースを作り、
   スキルの記録ファイル置き場(`~/.local/dot-connect/notes`、
   `DOT_CONNECT_NOTES_DIR`)を作業ディレクトリにして Claude Code を起動し、入力欄に
   `/dot-connect ` とだけ打ち込んで止める。タブとターミナルを前に出すので、
@@ -189,7 +189,7 @@ TODO 専用の worktree でエージェント(Claude Code / Codex)を起動す�
 2. そのブランチを `git fetch` し、そこから `dc/todo-<id>` を切る(upstream は
    付けない)
 3. `~/.local/dot-connect/worktrees/<リポジトリ名>-<ハッシュ>/todo-<id>`
-   (`DOT_CONNECT_WORKTREE_DIR`)に worktree を作って herdr で開く。作業
+   (`DOT_CONNECT_WORKTREE_DIR`)に worktree を作って Rex で開く。作業
    ディレクトリがサブディレクトリなら、worktree 内の同じ場所で開く
 
 - 同じ TODO を投入し直すと、同じ worktree の続きから始める(fetch しない)
@@ -265,7 +265,7 @@ OAuth や Google Cloud の設定は要らない。
 
 - **統計**(`GET /api/reports/weekly/stats`): 保存せず、開くたび・TODO が
   動くたびに DB から集計し直すので常に最新。完了と登録のバランス(ドーナツ)、
-  完了数・登録数・herdr 投入回数(それぞれ前週比)、期日内に完了した割合、
+  完了数・登録数・Rex 投入回数(それぞれ前週比)、期日内に完了した割合、
   マイルストーン関連率、登録→完了のリードタイム(中央値・平均)、日別の登録/
   完了の棒グラフ、登録から完了が速かった TODO ベスト5(クリックで詳細)、
   完了の緊急度別・重要度別・マイルストーン別の内訳、未完了の状況(残り・期限切れ・
@@ -284,18 +284,18 @@ OAuth や Google Cloud の設定は要らない。
   `PUT …/queue/order`、`DELETE …/queue/:id`): その週に片付ける TODO の実行順。
   手でも足す・外す(TODO 自体は消えない)・↑↓で並べ替えられる。週に入れた
   TODO には必ず期日が付く(無ければその週の日曜)。各行の期日欄で変えられる。
-  各行には「herdr」か「自分」の印が付く(`dispatch`。TODO 側の判定の写しで、
-  作業ディレクトリがあるか Grilled 済みなら herdr、どちらも無ければ自分。TODO の
+  各行には「Rex」か「自分」の印が付く(`dispatch`。TODO 側の判定の写しで、
+  作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分。TODO の
   `dispatchMode`(詳細の「投入先」)で明示もできる)。「自分」の行は一覧には並ぶが自動投入・
-  手動の「投入」の対象から外れる。herdr か自分かは TODO 側で決まるもので、
+  手動の「投入」の対象から外れる。Rex か自分かは TODO 側で決まるもので、
   目標ページでは表示するだけ(API の `PATCH …/queue/:id` の `dispatch` は残る)。
 - **自動投入(auto mode)**: 一覧の「自動投入」を有効にすると、空き枠
   (WIP可能数 − バッファ。バッファは既定 1 で同じ行から変えられる)がある間、
-  並びの上から順に herdr への投入を提案する(バッファぶんの枠は手動の「▶ 投入」
+  並びの上から順に Rex への投入を提案する(バッファぶんの枠は手動の「▶ 投入」
   のために残す)。候補になるのは未完了・セッション
-  無し・**「herdr」の印**(上記。「自分」の行は飛ばす)・
+  無し・**「Rex」の印**(上記。「自分」の行は飛ばす)・
   作業ディレクトリありの TODO だけ。投入は**必ず確認ダイアログで許可を
-  もらってから**行う(勝手に始めると herdr 側で権限の確認に引っかかることが
+  もらってから**行う(勝手に始めると Rex 側で権限の確認に引っかかることが
   あるため)。「今回はスキップ」はその起動中だけ飛ばし、「自動投入を止める」で
   無効になる。どのページを見ていても提案は出る(30 秒おきに今週の並びを
   読み直す)。設定は `autoRunEnabled` / `autoRunBuffer`(`GET/PATCH /api/settings`)。
@@ -314,10 +314,10 @@ OAuth や Google Cloud の設定は要らない。
 「プロンプトを作成」ボタンを押すと、dot-connect が一時ディレクトリ
 `<DBファイルのあるディレクトリ>/grill/todo-<id>` を作り、`TODO.md`(現在の
 タイトルと説明)とインタビュー手順書 `GRILL.md` を置いて、そこを作業
-ディレクトリにした herdr セッションで Claude Code を起動する。Claude は
+ディレクトリにした Rex セッションで Claude Code を起動する。Claude は
 `GRILL.md` に従って、TODO の前提が書かれないまま残らないところまでユーザーに
 質問を重ね、合意できたら同じディレクトリに `GRILLED.md` を書く。Grill の
-セッションは TODO の herdr セッションとして扱われる(「セッションを開く」・
+セッションは TODO の Rex セッションとして扱われる(「セッションを開く」・
 WIP制限・削除時のガードがそのまま効く)が、投入履歴には数えない。Grill 中の
 TODO は投入できない。
 
@@ -353,9 +353,11 @@ Bun + TypeScript / Hono / zod / bun:sqlite(デスクトップ版は Tauri v2)
 
 ## セットアップ
 
-前提: [Bun](https://bun.sh)。投入(dispatch)機能を使う場合は加えて `herdr` と
-`claude`(任意で `codex`)のCLI、PR情報の取得には `gh` が必要(いずれも無くても
+前提: [Bun](https://bun.sh)。投入(dispatch)機能を使う場合は加えて
+[Rex](https://www.superlogical.com/rex) と `claude`(任意で `codex`)のCLI、PR情報の取得には `gh` が必要(いずれも無くても
 TODO管理自体は動く)。投入とセッションを開く操作はmacOSのみ対応。
+「セッションを開く」で Rex.app の表示を切り替えるには、Rex の設定 > General >
+Client Info の **Remote Control** をオンにしておく。
 
 ```bash
 bun install
@@ -368,11 +370,10 @@ bun run src/server.ts   # http://localhost:5757
 | --- | --- | --- |
 | `PORT` | `5757` | HTTPサーバーのポート |
 | `DB_PATH` | `<リポジトリルート>/data/dot-connect.db`(絶対パス) | SQLiteファイルパス |
-| `HERDR_BIN` | `herdr` | herdr CLIのパス |
+| `REX_BIN` | Rex.app が入れる CLI（無ければ PATH の `rex`） | rex CLIのパス |
 | `CLAUDE_BIN` | `claude` | claude CLIのパス |
 | `CODEX_BIN` | `codex` | Codex CLIのパス(モデルに `codex` を選んだ投入で使う) |
 | `GH_BIN` | `gh` | GitHub CLIのパス。TODOに紐付けたPRのタイトル・状態の取得と、GitHub Issue の一覧・取り込み(`gh issue list` / `gh issue view`)に使う(いずれも読み取り専用)。未インストール/未認証でもPR URLの登録自体は成功し、取得できなかった理由がそのPRに記録される。Issue の一覧はその理由を表示して失敗する |
-| `TERMINAL_APP` | (未設定) | 設定時のみ open-session で osascript activate |
 | `HOST` | `127.0.0.1` | バインドアドレス。loopback (`127.0.0.1`/`localhost`/`::1`) 以外に変更する場合は `DOT_CONNECT_API_TOKEN` の設定が必須(未設定だと起動を拒否する) |
 | `DOT_CONNECT_API_TOKEN` | (未設定) | 外部からのAPIアクセス用トークン。未設定ならAPIトークン認証は無効(従来どおりブラウザの同一オリジンアクセスのみ) |
 | `DOT_CONNECT_ALLOWED_MODELS` | `opus,sonnet,haiku,fable,codex` | TODOの`model`(投入時に使うClaude Codeのモデル。`codex` だけは特別で、Claude Codeの代わりにCodex CLIを起動する)に指定できる値のカンマ区切り許可リスト。ここに無い値はTODOの作成/更新/投入で400になる |
@@ -399,7 +400,7 @@ bun run src/server.ts   # http://localhost:5757
 src/
   config.ts, logger.ts
   db/            # bun:sqlite マイグレーション + リポジトリ (todos/milestones/labels/workspaces/reports ほか)
-  herdr/         # exec (ExecFn注入) / herdrClient / statusSync
+  rex/         # exec (ExecFn注入) / rexClient / statusSync
   services/      # dispatchService / sessionService / reportService / claudeRunner ほか
   api/           # zodバリデーション付きHonoルート、apiTokenAuth/csrf
   mcp/           # MCPサーバー(stdio)。HTTP API経由でtodos/milestones/labels/workspacesとPR紐付けのみ操作
@@ -407,7 +408,7 @@ src/
 public/          # 静的フロントエンド(ビルド不要の素のHTML + ESモジュール)
 desktop/         # Tauri v2 のデスクトップアプリシェルとサイドカーのビルドスクリプト
 data/            # 既定のSQLite置き場(DB本体は .gitignore 済み)
-tests/           # bun:test。herdr/claude/実サーバーはすべてフェイク注入、実行しない
+tests/           # bun:test。rex/claude/実サーバーはすべてフェイク注入、実行しない
 ```
 
 ## 外部からのAPIアクセス(APIトークン)
@@ -416,7 +417,7 @@ tests/           # bun:test。herdr/claude/実サーバーはすべてフェイ�
 持つリクエストがブラウザの同一オリジン制限(CSRF)なしにAPIへアクセスできる
 ようになる。ただし**アクセスできるのは todos / milestones / labels /
 workspaces の CRUDエンドポイント、TODOのPR紐付け
-(`/api/todos/:id/pull-requests` 配下)、herdr セッションの紐付け/解除
+(`/api/todos/:id/pull-requests` 配下)、Rex セッションの紐付け/解除
 (`POST`/`DELETE /api/todos/:id/session`)、`GET /api/models` のみ**(許可リスト
 方式。新しいエンドポイントが増えても、このリストに明示的に追加しない限り
 外部トークンからは使えない)。
@@ -425,7 +426,7 @@ workspaces の CRUDエンドポイント、TODOのPR紐付け
 があるため):
 - `POST /api/todos/:id/dispatch`(任意のディレクトリで任意のプロンプトの
   Claude Codeセッションを起動する。実質的にRCE)
-- `POST /api/todos/:id/open-session`(osascriptを実行する。
+- `POST /api/todos/:id/open-session`(Rex.app を前に出す。
   なお紐付けだけを行う `POST /api/todos/:id/session` は起動を伴わないので許可している)
 - `POST /api/todos/:id/grill` / `POST /api/todos/:id/grilled`(Claude Code
   セッションの起動・終了)
@@ -480,7 +481,7 @@ LAN上の別ホストからアクセスしたい場合は `HOST=0.0.0.0` など�
 ### API変更の画面への反映
 
 ローカルのブラウザ／デスクトップUIは `GET /api/events` のSSE通知を受け、
-API/MCP経由の変更をHerdrセッションの有無に関係なく一覧と件数へ反映する。
+API/MCP経由の変更をRexセッションの有無に関係なく一覧と件数へ反映する。
 編集フォームやダイアログを開いている間は入力保護のため反映を保留し、閉じた
 後に最新状態を取得する。切断後の再接続時にも再取得する。この通知経路は
 ローカルUI専用で、APIトークンの許可リストには含めない。
@@ -497,10 +498,10 @@ API/MCP経由の変更をHerdrセッションの有無に関係なく一覧と�
   使い分け)・`models.md`(モデルの選び方)を読んで提案し、登録結果を `history.md` に追記、
   ユーザーが直したモデル/ディレクトリはルールとして書き足す。設定ダイアログの
   「Finderで開く」で開いて直接編集できる(macOS のみ)。
-- **herdr セッションからの紐づけ**: herdr のペイン内で動いている Claude Code で
+- **Rex セッションからの紐づけ**: Rex のペイン内で動いている Claude Code で
   「このセッションを TODO #12 に紐づけて」「いまの作業を TODO にしてこのセッションを
-  紐づけて」と言うと、スキルがそのセッション(herdr がペインのプロセスに渡す
-  `HERDR_PANE_ID` / `HERDR_TAB_ID` / `HERDR_WORKSPACE_ID`)を TODO の herdr
+  紐づけて」と言うと、スキルがそのセッション(Rex が端末のプロセスに渡す
+  `REX_BLOCK`)を TODO の Rex
   セッションとして登録する(MCP なら `link_todo_session`、無ければ
   `POST /api/todos/:id/session`)。既に別の TODO に紐づいている・TODO が別の生きた
   セッションを持つ・WIP 上限などで断られたときは理由を伝えて止まり、ユーザーが
@@ -547,7 +548,7 @@ claude mcp add dot-connect \
   おく入力補助リスト。詳細は後述)
 - PR紐付け: `add_todo_pull_request`、`refresh_todo_pull_request`、
   `remove_todo_pull_request`(詳細は後述)
-- herdr セッションの紐付け: `link_todo_session`、`unlink_todo_session`(詳細は後述)
+- Rex セッションの紐付け: `link_todo_session`、`unlink_todo_session`(詳細は後述)
 
 **PullRequestの紐付け**: 1つのTODOに複数のGitHub PRのURLを登録できる。
 URLは`https://github.com/{owner}/{repo}/pull/{number}`に正規化して保存される
@@ -560,8 +561,8 @@ URLは`https://github.com/{owner}/{repo}/pull/{number}`に正規化して保存�
 その時点のタイトル・状態は消さずに残す)。紐付けたPRは`list_todos`など各TODOの
 `pullRequests`配列に含まれる。
 
-**`workspacePath`(TODOをherdrに投入する際の作業ディレクトリ、絶対パス)**:
-`create_todo`/`update_todo`では任意項目。ただし実際にherdrへ投入
+**`workspacePath`(TODOをRexに投入する際の作業ディレクトリ、絶対パス)**:
+`create_todo`/`update_todo`では任意項目。ただし実際にrexへ投入
 (dispatch、後述のとおりMCP経由では非公開)する際には必須になるため、投入先
 が決まっているTODOはMCP経由の作成/更新時に設定しておくとよい。
 `update_todo`に`workspacePath: null`を指定すると設定済みの値をクリアできる
@@ -571,7 +572,7 @@ URLは`https://github.com/{owner}/{repo}/pull/{number}`に正規化して保存�
 絶対パスの配列(10個まで、空文字は無視)。`workspacePath`と同じパスや重複
 (末尾の`/`の違いを含む)は除かれ、`workspacePath`が無いと空になる。
 `update_todo`で省略すると変わらず、`[]`で空にする。投入時に存在しない
-ディレクトリがあると、herdr を呼ぶ前に投入が失敗する。
+ディレクトリがあると、Rex を呼ぶ前に投入が失敗する。
 
 **登録済みの作業ディレクトリ(`list_workspaces`など)**: `workspacePath`の
 入力補助のための名前付きリスト(`name`, `path`)。`todos.workspace_path`は
@@ -580,7 +581,7 @@ URLは`https://github.com/{owner}/{repo}/pull/{number}`に正規化して保存�
 しても、既にそのパスを`workspacePath`として設定済みのTODOには一切影響しない。
 
 **作業ディレクトリの履歴**: 上の「登録済みリスト」が手で登録するスニペット
-なのに対し、履歴はherdrへの**投入が成功したときだけ**自動記録される名前なし
+なのに対し、履歴はrexへの**投入が成功したときだけ**自動記録される名前なし
 のパス一覧(最大50件、同じパスの再利用は先頭に繰り上がる)。プロンプト履歴と
 同じ仕組み(`src/db/recencyHistory.ts`を両者で共有)。Web UIの「作業ディレクトリ
 管理」から一覧・登録済みへの昇格・全消去ができ、投入ダイアログの「履歴から
@@ -591,40 +592,41 @@ URLは`https://github.com/{owner}/{repo}/pull/{number}`に正規化して保存�
 サーバー側の許可リスト(既定で`opus`/`sonnet`/`haiku`/`fable`/`codex`、
 `DOT_CONNECT_ALLOWED_MODELS`で変更可)に含まれるものだけで、それ以外は
 400になる。`codex`を指定したTODOは、投入時に`claude --model …`ではなく
-Codex CLI(`CODEX_BIN`)をそのまま起動する。herdrがCodexの状態を検知できるよう、
-事前に`herdr integration install codex`を済ませておくこと。`workspacePath`と同様、`update_todo`に`model: null`を指定すると
+Codex CLI(`CODEX_BIN`)をそのまま起動する。Codex が Rex に
+状態を報告するかは未確認。報告が無い場合は、投入後に「セッションを確認してください」と出て
+実行中の表示のままになり、完了にしてもセッションは自動で閉じない。`workspacePath`と同様、`update_todo`に`model: null`を指定すると
 設定済みの値をクリアできる。
 
 **`dispatch`(Claude Codeセッションの起動)はMCP経由でも意図的に公開して
-いない。** herdr投入は任意ディレクトリで任意プロンプトのエージェントを
+いない。** Rex投入は任意ディレクトリで任意プロンプトのエージェントを
 起動する操作であり、外部(MCPクライアント含む)からの実行はRCEに等しいため。
 dispatchが必要な場合は、dot-connectのWeb UIから直接操作すること。
 
-**ただし `complete` は herdr のワークスペースを閉じる。** TODOを完了すると、
+**ただし `complete` は Rex のワークスペースを閉じる。** TODOを完了すると、
 そのTODOのために開いたワークスペースを畳む(ペインとスクロールバックが消える)。
 起動ではないのでRCEではないが、`complete` はMCP・APIトークンの双方から到達
-できるので、外部クライアントが herdr を破壊的に操作しうる唯一の経路になる。
-安全側の作りとして、畳む直前に herdr へ実状態を問い合わせ、`idle` か `done`
+できるので、外部クライアントが Rex を破壊的に操作しうる唯一の経路になる。
+安全側の作りとして、畳む直前に Rex へ実状態を問い合わせ、`idle` か `done`
 と**確認できたときだけ**閉じる —— `working`(処理中)と `blocked`(許可ダイア
 ログ待ち)、状態を確認できなかった場合は開いたまま残す。
 
-**`link_todo_session` / `unlink_todo_session`(herdr セッションの紐付け)**:
-dot-connect が開いたのではない、既に動いている herdr のペインを TODO の herdr
-セッションとして記録する。herdr はペイン内で起動したプロセスに
-`HERDR_WORKSPACE_ID` / `HERDR_TAB_ID` / `HERDR_PANE_ID` を渡し、Claude Code が
-起動する stdio MCP サーバーもそれを引き継ぐので、herdr 上の Claude Code からは
+**`link_todo_session` / `unlink_todo_session`(Rex セッションの紐付け)**:
+dot-connect が開いたのではない、既に動いている Rex のペインを TODO の Rex
+セッションとして記録する。Rex はペイン内で起動したプロセスに
+端末の ID を `REX_BLOCK` で渡し、Claude Code が
+起動する stdio MCP サーバーもそれを引き継ぐので、Rex 上の Claude Code からは
 `link_todo_session` に `id` だけ渡せば自分自身のペインが紐づく(ペイン外で動く
 MCP クライアントは `paneId` を明示する。`tabId`/`workspaceId` は指定すると
-herdr の実測値と照合され、食い違えば 400)。紐づけたセッションは投入した
+Rex の実測値と照合され、食い違えば 400)。紐づけたセッションは投入した
 セッションと同じ扱いになる(「セッションを開く」・statusSync・WIP・削除時の
 ガード・`complete` 時の close)。`dispatched_at` は紐づけた時刻になるが、投入
 履歴(dispatch_events / プロンプト履歴 / 作業ディレクトリ履歴)には残さない。
-次のときは 409 で断る: ペインが herdr に無い(404)・herdr がそのペインで
+次のときは 409 で断る: ペインが Rex に無い(404)・Rex がそのペインで
 エージェントを検知していない(`agent_not_detected`)・別の TODO が同じペインを
 持っている(`pane_in_use`、相手の `todoId` 付き)・TODO が別の生きたセッションを
 持っている(`session_alive`。ペインが既に消えている古い紐付けなら上書きする)・
 完了済み(`todo_done`)・Grill 中(`grill_in_progress`)・WIP 上限
-(`wip_limit_reached`)。`unlink_todo_session` は紐付けだけを外し、herdr のペインは
+(`wip_limit_reached`)。`unlink_todo_session` は紐付けだけを外し、Rex のペインは
 閉じない(付け間違いの訂正用)。
 
 紐付けは起動ではないので RCE ではないが、**外部クライアントが「`complete` で
@@ -773,51 +775,35 @@ DOT_CONNECT_URL=http://127.0.0.1:5858 bun run scripts/seed-demo.ts
 
 ## 安全上の注意
 
-herdr/claude の呼び出しはすべて `ExecFn` (または `HerdrClient`/`ClaudeRunner`) 経由で行われ、
-テストでは実バイナリを一切実行しない。開発中に `herdr` の状態を変更する操作(workspace/pane
+rex/claude の呼び出しはすべて `ExecFn` (または `RexClient`/`ClaudeRunner`) 経由で行われ、
+テストでは実バイナリを一切実行しない。開発中に `rex` の状態を変更する操作(workspace/pane
 の作成・close・run等)を直接実行することは避けること。
 
 ## ライセンス
 
 [MIT License](LICENSE)
 
-### Herdr の対応版・定期チェック
+### Rex の対応版・定期チェック
 
-設定画面（サイドバーの **Herdr 設定**、デスクトップでは `⌘,`）に、インストール済み版、対応状況、操作ごとのCLI形式検出結果、最終確認・前回成功・次回確認日時、検出した版の変更を表示します。**今すぐ再確認**でキャッシュを更新できます。公開最新版は照会せず「未確認」と表示します。インストール済み版と対応版、公開最新版を混同しません。Herdrの自動更新・外部への情報送信は行いません。
+設定画面（サイドバーの **Rex 設定**、デスクトップでは `⌘,`）に、インストール済みの版、対応状況、操作ごとのCLI形式の検出結果、確認日時、検出した版の変更を表示します。**今すぐ再確認**で取り直せます。公開最新版の照会やRexの自動更新は行いません。
 
-| Herdr 版 | dot-connect の扱い | 送信動作・差分 |
-| --- | --- | --- |
-| 0.9.3 | 公式ソース＋実CLIの引数・隔離モック通信を検証（実エージェント送信は未検証） | `agent prompt <target> <text>`（区切りの `--` は非対応）。入力と送信をHerdrに任せ、追加のEnterや自動再入力をしない。`agent send`は存在しない |
-| その他（旧版・プレリリースを含む） | 未検証。新規依頼送信を停止 | 検出できた操作のみ表示。`agent send`等への推測によるフォールバックなし |
+| Rex 版 | 扱い |
+| --- | --- |
+| 1.0.1 | 動作確認済み。実機の Claude Code で、起動・複数行の依頼送信・状態の遷移・終了を確認（Codex は未確認） |
+| その他 | 必要なCLI形式が揃っていれば利用可。揃っていなければ依頼送信を停止 |
 
-0.9.3で確認する操作は `api snapshot`、`workspace create --cwd --label --no-focus`、`pane run`、`agent prompt`、`pane read --source visible`、`pane send-keys`、`tab focus`、`workspace close` です。操作ごとの `--help` のUsageと必要なオプションを検査します。版番号が一致してもCLI形式と実引数パーサーを確認できなければ送信を停止します。ヘルプのUsage一致だけでは送信を許可しません。
+- 確認は `rex version` と、使うサブコマンド（`do` / `new` / `send` / `api call` / `send-key` / `capture` / `window focus` / `client ls` / `kill`）の `--help` だけで、セッションには触りません。必要な形は `src/rex/compatibility.ts` の `REX_OPERATIONS` にあります。
+- 起動時と24時間ごとに確認します。周期は `DOT_CONNECT_REX_CHECK_INTERVAL_MS`（既定 `86400000`、最小 `60000`、最大 `2592000000`）で変えられます。
+- 依頼送信時は、セッション作成前と本文送信直前にも確認し直すので、直前にRexが更新されても古い結果では送信しません。
+- 本文は貼り付けイベントとして渡し、そのあと Enter を1回送ります。改行・引用符・先頭ハイフンはそのまま届きます（NUL文字だけ拒否）。
+- 送信後の確認に失敗しても自動では再送しません。セッションを開いて、受け取っているか確認してください。
 
-- 起動時と通常24時間ごとに `--version` / `--help` と、対応版に限り副作用のない引数パーサー検査を実行。各プロセスのタイムアウトは3秒。チェックの同時実行はまとめます。
-- `DOT_CONNECT_HERDR_CHECK_INTERVAL_MS` で周期を変更できます（既定 `86400000`、最小 `60000`、最大 `2592000000`）。変更はサーバー再起動後に反映されます。
-- 結果はプロセス内キャッシュです。再起動時は取り直します。休止から復帰した後は最大1分以内、設定画面の表示・再フォーカス時は期限を過ぎていれば再確認します。確認失敗・未インストール・不明時は成功結果を送信許可に流用せず、1分後から再確認可能です。
-- 依頼送信時はワークスペース作成前と本文送信直前にも強制再確認するため、定期チェックの直後にHerdrが更新されても古いキャッシュで送信しません。
-- 本文はシェルを介さず配列の1引数として渡します。改行・空白・日本語・引用符を保持し、先頭ハイフンも本文の位置に直接渡します。区切り用 `--` は挿入しません。
-- 送信後の確認失敗やクライアントのタイムアウトでは、依頼を自動再送せずセッションを残して確認を促します。まずセッションを開いて受信済みか確認してください。同じTODOの同一サーバー内の同時依頼も拒否します。
+#### 状態の取り方
 
-対応版を追加するときは `src/herdr/compatibility.ts` の `HERDR_VERIFIED_VERSIONS` と操作定義を更新します。公式CLIの各 `--help` で入力形式・送信有無を確認し、意味が変わる場合は `herdrClient.ts` のアダプターを明示的に追加してください。版番号だけで新しい送信経路を許可しないでください。ヘルプ上の互換性は引数パーサーや実際のTUIの挙動を保証しません。送信用と同じargvビルダーで、日本語改行・引用符・先頭ハイフン・`--help`・`--` 本文の後ろに意図的な無効オプションを付け、本文でなく末尾オプションが拒否されることを検査します。`HERDR_SOCKET_PATH` は専用一時ディレクトリ内の存在しないソケットに固定し、予期しない解析結果でも実サーバーへは接続しません。対応表には検証範囲を記録します。
+Claude Code は自分の状態（`idle` / `working` / `blocked` / `done`）を端末へ報告し（[Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status)）、dot-connect はそれを `rex do` の Lua スクリプト1回で全端末ぶん読みます（`src/rex/snapshotScript.ts`）。報告しないエージェントは「実行中」として扱い、完了時にも自動では閉じません。
 
-検証は `bun test`、`bun run typecheck`、`./desktop/build-sidecars.sh`。互換性・変更検知・キャッシュ・エラー・未知版の送信停止は `tests/herdr/compatibility.test.ts`、本文のargvと重複送信は `tests/herdr/exec.test.ts` および `tests/services/dispatchService.herdrIntegration.test.ts` で、実エージェントを呼ばず検証します。型検査にはPATH上のTypeScriptコンパイラが必要です。
+#### herdr からの移行
 
-既知の制限: キャッシュ・同時依頼ロックはプロセス単位です。同じDBを複数サーバーから操作する構成の排他や、チェック完了とコマンド起動の極短い間に実行ファイルが置換される競合は保証しません。既存セッションの状態同期・表示操作は引き続き従来のエラー処理を使います。Herdrの定期確認はブラウザを閉じてもサーバー起動中に動作しますが、アプリ終了中は実行されません。
+投入先は herdr から Rex に替わりました。DB の列名（`herdr_pane_id` など）、API の項目名（`herdrPaneId` など）、パス（`/api/herdr/*`）、`dispatchMode` の値 `herdr` は、既存のデータと外部クライアントのため旧名のままです。それぞれ Rex の端末(block)・タブ(window)・セッションの ID が入ります。
 
-
-#### Herdr 0.9.3 の引数規則の実検証（2026-10-05）
-
-公式タグv0.9.3の固定コミット `7b116c05bfda646af39d2524c54e70c751f57ee8` の
-[`agent_prompt`](https://github.com/herdrdev/herdr/blob/7b116c05bfda646af39d2524c54e70c751f57ee8/src/cli/agent.rs#L777) は、最初の2引数をtarget/textにし、3引数目以降だけをオプションとして解析します。`--`を前置するとtargetが`--`、textが本来のtargetになり、本来の本文が `unknown option` で拒否されます。以前のヘルプのみの検証はこの差を検出できませんでした。
-
-[`session::configure_from_args`](https://github.com/herdrdev/herdr/blob/7b116c05bfda646af39d2524c54e70c751f57ee8/src/session.rs#L29) と
-[`extract_remote_args`](https://github.com/herdrdev/herdr/blob/7b116c05bfda646af39d2524c54e70c751f57ee8/src/remote/args.rs#L35) が先に全体を処理するため、本文そのものが `--session`、`--remote`、`--remote-keybindings`、`--handoff` と一致する場合、および先頭が `--session=`、`--remote=`、`--remote-keybindings=` の場合は送信前に明示エラーにします。NULも拒否します。黙って本文を書き換えず、ユーザーが通常の文章を先頭に加える方式です。通常のハイフンや本文中のオプション風文字列は保持します。
-
-実インストール済みCLIの回帰テスト（任意、Unixソケットを利用できる環境で実行）:
-
-```bash
-HERDR_CLI_TEST_BIN=/Users/go/.local/bin/herdr bun test tests/herdr/herdrCliParser.test.ts
-```
-
-テストは `/tmp` の隔離モックソケットにだけ接続し、`ping`→`agent.prompt` の合成target/textが完全一致することを検証します。日本語複数行・空白・引用符・先頭ハイフン・`--wait`・`--help`・`--`を含み、不正な区切り形式のexit 2も再現します。実エージェントや実LP依頼を使いません。通常の `bun test` ではこのテストだけスキップされます。定期確認UIの「CLI引数検証済み」は実パーサー検査まで通過した意味で、実エージェントの受信保証ではありません。
+herdr のセッションに紐づいていた TODO は、Rex 版を起動すると紐づけが外れます（herdr 側のセッションは閉じません）。先に herdr の作業を終えてから切り替えてください。環境変数 `HERDR_BIN` / `DOT_CONNECT_HERDR_CHECK_INTERVAL_MS` / `TERMINAL_APP` は使われなくなりました。

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { Database } from 'bun:sqlite'
 import { createDatabase } from '../../src/db/database'
 import * as todoRepo from '../../src/db/todoRepo'
-import type { HerdrAgentStatus, HerdrClient } from '../../src/herdr/herdrClient'
+import type { RexAgentStatus, RexClient } from '../../src/rex/rexClient'
 import { logger } from '../../src/logger'
 import type { SessionState } from '../../src/types'
 import { completeTodo } from '../../src/services/todoCompletionService'
@@ -13,13 +13,13 @@ beforeEach(() => {
   db = createDatabase(':memory:')
 })
 
-interface RecordedClient extends HerdrClient {
+interface RecordedClient extends RexClient {
   readonly closeWorkspaceCalls: string[]
 }
 
 interface FakeOptions {
-  /** herdr が返すペインの実状態。undefined ならペインごと存在しない扱い。 */
-  readonly live?: HerdrAgentStatus
+  /** Rex が返すペインの実状態。undefined ならペインごと存在しない扱い。 */
+  readonly live?: RexAgentStatus
   readonly snapshotThrows?: boolean
   readonly closeThrows?: boolean
 }
@@ -30,7 +30,7 @@ function fakeClient(options: FakeOptions = {}): RecordedClient {
     closeWorkspaceCalls,
     snapshot: async () => {
       if (options.snapshotThrows) {
-        throw new Error('herdr is not running')
+        throw new Error('rex is not running')
       }
       return {
         panes:
@@ -47,17 +47,17 @@ function fakeClient(options: FakeOptions = {}): RecordedClient {
     sendKeys: async () => undefined,
     sendText: async () => undefined,
     readPane: async () => '',
-    focusTab: async () => undefined,
+    focusSession: async () => undefined,
     closeWorkspace: async (workspaceId) => {
       closeWorkspaceCalls.push(workspaceId)
       if (options.closeThrows) {
-        throw new Error('herdr exited with code 1')
+        throw new Error('rex exited with code 1')
       }
     },
   }
 }
 
-// herdr に投入済みのTODOを作る。markDispatched は session_state を 'working'
+// Rex に投入済みのTODOを作る。markDispatched は session_state を 'working'
 // にするので、テストしたい状態はそのあと直接書き換える。
 function dispatched(title: string, sessionState: SessionState) {
   const todo = todoRepo.create(db, { title, workspacePath: '/tmp/proj' })
@@ -71,13 +71,13 @@ function dispatched(title: string, sessionState: SessionState) {
 }
 
 describe('completeTodo', () => {
-  test('存在しないTODOでは null を返し、herdr を呼ばない', async () => {
+  test('存在しないTODOでは null を返し、Rex を呼ばない', async () => {
     const client = fakeClient({ live: 'idle' })
     expect(await completeTodo(db, client, 9999)).toBeNull()
     expect(client.closeWorkspaceCalls).toEqual([])
   })
 
-  test('herdr セッションが無いTODOはそのまま完了するだけ', async () => {
+  test('Rex セッションが無いTODOはそのまま完了するだけ', async () => {
     const todo = todoRepo.create(db, { title: 'no session' })
     const client = fakeClient({ live: 'idle' })
 
@@ -163,7 +163,7 @@ describe('completeTodo が閉じる状態・閉じない状態', () => {
   test('実状態を確認できなければ閉じない', async () => {
     const warnSpy = spyOn(logger, 'warn')
     try {
-      const id = dispatched('herdr is down', 'idle')
+      const id = dispatched('rex is down', 'idle')
       const client = fakeClient({ snapshotThrows: true })
 
       const completed = await completeTodo(db, client, id)
@@ -209,7 +209,7 @@ describe('completeTodo の失敗と多重呼び出し', () => {
     expect(todoRepo.getById(db, id)?.herdrWorkspaceId).toBe('w7')
   })
 
-  test('完了済みのTODOを再度完了しても herdr を二重に呼ばない', async () => {
+  test('完了済みのTODOを再度完了しても Rex を二重に呼ばない', async () => {
     const id = dispatched('done twice', 'idle')
     const client = fakeClient({ live: 'idle' })
 

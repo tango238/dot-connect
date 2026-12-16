@@ -1,5 +1,5 @@
 import type { Context } from 'hono'
-import { HerdrCommandError } from '../herdr/herdrClient'
+import { RexCommandError } from '../rex/rexClient'
 import { logger } from '../logger'
 import { BadRequestError, ConflictError, NotFoundError } from '../services/errors'
 import { ValidationError } from './validation'
@@ -33,11 +33,11 @@ export async function handle(c: Context, fn: () => Promise<Response>): Promise<R
     if (err instanceof SyntaxError) {
       return fail(c, 400, 'Malformed JSON body')
     }
-    if (err instanceof HerdrCommandError) {
+    if (err instanceof RexCommandError) {
       // Distinguishable from a generic server error so the UI can tell the
-      // user this was herdr's fault, not dot-connect's, and show why.
-      logger.error('herdr command failed', { message: err.message })
-      return fail(c, 502, `herdrコマンドに失敗しました: ${err.message}`)
+      // user this was rex's fault, not dot-connect's, and show why.
+      logger.error('rex command failed', { message: err.message })
+      return fail(c, 502, `Rexコマンドに失敗しました: ${err.message}`)
     }
     const message = err instanceof Error ? err.message : String(err)
     logger.error('Unhandled route error', { message })

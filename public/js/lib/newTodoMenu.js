@@ -13,8 +13,8 @@ const SKILL_NOT_INSTALLED = 'dot-connect スキルが未インストールです
  * @returns {string | null}
  */
 export function skillSessionDisabledReason({ capabilities, settings }) {
-  const herdrReason = dispatchDisabledReason(capabilities)
-  if (herdrReason) return herdrReason
+  const rexReason = dispatchDisabledReason(capabilities)
+  if (rexReason) return rexReason
   if (settings?.skill?.state === 'not_installed') return SKILL_NOT_INSTALLED
   return null
 }
@@ -42,12 +42,12 @@ export function newTodoMenuItems({ capabilities, settings }) {
     {
       action: 'skill-session',
       label: 'プロンプトから複数登録',
-      hint: 'herdr に Claude Code を開き、/dot-connect で依頼文を TODO に分解',
+      hint: 'Rex に Claude Code を開き、/dot-connect で依頼文を TODO に分解',
       disabled: skillReason !== null,
       ...(skillReason !== null ? { title: skillReason } : {}),
     },
     {
-      // Same requirements as skill-session: herdr to open the session, and
+      // Same requirements as skill-session: rex to open the session, and
       // the skill for the final /dot-connect that registers it.
       action: 'adhoc-session',
       label: '対応してから登録',

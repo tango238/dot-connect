@@ -179,7 +179,7 @@ const MIGRATIONS: readonly string[] = [
     week_start TEXT NOT NULL,
     todo_id INTEGER NOT NULL REFERENCES todos(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
-    -- 1 なら herdr に投入する(自動投入の候補・手動の「投入」の対象)。0 は
+    -- 1 なら Rex に投入する(自動投入の候補・手動の「投入」の対象)。0 は
     -- 自分でやるタスクで、一覧には並ぶが投入しない。
     dispatch INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -231,8 +231,8 @@ const ADDITIVE_COLUMNS: readonly { table: string; column: string; definition: st
   // Grilled(Grill の結果を TODO に反映)した時刻。自動投入は、これが入って
   // いる(=内容が詰まっている)TODO だけを候補にする。
   { table: 'todos', column: 'grilled_at', definition: 'TEXT' },
-  // herdr に投入する TODO か自分でやる TODO かの明示指定('herdr' / 'self')。
-  // NULL は自動(作業ディレクトリか Grilled があれば herdr)。types.ts 参照。
+  // Rex に投入する TODO か自分でやる TODO かの明示指定('herdr' / 'self')。
+  // NULL は自動(作業ディレクトリか Grilled があれば rex)。types.ts 参照。
   { table: 'todos', column: 'dispatch_mode', definition: 'TEXT' },
   // 追加の作業ディレクトリ(JSON の文字列配列)。形の保証は todoRepo.ts。
   { table: 'todos', column: 'additional_workspace_paths', definition: "TEXT NOT NULL DEFAULT '[]'" },

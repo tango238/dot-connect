@@ -1,77 +1,54 @@
 import type { Database } from 'bun:sqlite'
 import * as todoRepo from '../db/todoRepo'
-import type { ExecFn } from '../herdr/exec'
-import type { HerdrClient } from '../herdr/herdrClient'
+import type { RexClient } from '../rex/rexClient'
 import type { Todo } from '../types'
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
 import { assertWipAvailable } from './wipLimitService'
 
-export interface OpenSessionOptions {
-  readonly terminalApp: string | null
-  readonly exec: ExecFn
-}
-
-export async function openSession(
-  db: Database,
-  herdr: HerdrClient,
-  todoId: number,
-  options: OpenSessionOptions
-): Promise<Todo> {
+export async function openSession(db: Database, rex: RexClient, todoId: number): Promise<Todo> {
   const todo = todoRepo.getById(db, todoId)
   if (todo === null) {
     throw new NotFoundError(`Todo ${todoId} not found`)
   }
-  if (todo.herdrTabId === null) {
-    throw new NotFoundError(`Todo ${todoId} has no active herdr session`)
+  if (todo.herdrTabId === null || todo.herdrWorkspaceId === null) {
+    throw new NotFoundError(`Todo ${todoId} has no active Rex session`)
   }
 
-  await herdr.focusTab(todo.herdrTabId)
-  await activateTerminal(options)
-
+  await rex.focusSession({ workspaceId: todo.herdrWorkspaceId, tabId: todo.herdrTabId })
   return todo
 }
 
-// herdr のタブにフォーカスしても、ターミナルアプリ自体が前に出るわけでは
-// ないので、設定があればアプリを activate する。
-export async function activateTerminal(options: OpenSessionOptions): Promise<void> {
-  if (options.terminalApp === null) return
-  await options.exec(
-    ['osascript', '-e', `tell application "${options.terminalApp}" to activate`],
-    { timeoutMs: 5000 }
-  )
-}
-
 // ---------------------------------------------------------------------------
-// herdr セッション側からの紐づけ
+// Rex セッション側からの紐づけ
 //
-// dot-connect が開いたのではない、既に動いている herdr のペイン(例: ユーザーが
+// dot-connect が開いたのではない、既に動いている Rex のペイン(例: ユーザーが
 // 自分で開いた Claude Code セッション)を TODO のセッションとして記録する。
 // 紐づけた後は dispatch したセッションと同じ扱い —— 「セッションを開く」・
 // statusSync・WIP の数え方・削除時のガード・完了時の close がそのまま効く。
 //
-// ペインは herdr に実在し、エージェントが検知されているものに限る。herdr が
+// ペインは Rex に実在し、エージェントが検知されているものに限る。Rex が
 // 'unknown'(エージェント無し)と言うペインを受け付けても statusSync が猶予後に
 // 紐づけを外すだけなので、黙って消えるより最初から断る。
 
 export interface AttachSessionInput {
   readonly paneId: string
-  /** 指定したときだけ herdr の実測値と照合する(食い違えば 400)。 */
+  /** 指定したときだけ Rex の実測値と照合する(食い違えば 400)。 */
   readonly tabId?: string
   readonly workspaceId?: string
 }
 
 export const SESSION_LINKED_ELSEWHERE_MESSAGE =
-  'このTODOには別のherdrセッションが紐づいています。先にそのセッションを終了するか紐づけを外してください'
+  'このTODOには別のrexセッションが紐づいています。先にそのセッションを終了するか紐づけを外してください'
 
 function assertIdMatches(label: string, expected: string | undefined, actual: string): void {
   if (expected !== undefined && expected !== actual) {
-    throw new BadRequestError(`${label} が herdr の情報と一致しません(指定: ${expected}, 実際: ${actual})`)
+    throw new BadRequestError(`${label} が Rex の情報と一致しません(指定: ${expected}, 実際: ${actual})`)
   }
 }
 
 export async function attachSession(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number,
   input: AttachSessionInput
 ): Promise<Todo> {
@@ -92,16 +69,16 @@ export async function attachSession(
     })
   }
 
-  const snapshot = await herdr.snapshot()
+  const snapshot = await rex.snapshot()
   const pane = snapshot.panes.find((p) => p.paneId === input.paneId)
   if (pane === undefined) {
-    throw new NotFoundError(`herdr にペイン ${input.paneId} が見つかりません`)
+    throw new NotFoundError(`Rex にペイン ${input.paneId} が見つかりません`)
   }
   assertIdMatches('tabId', input.tabId, pane.tabId)
   assertIdMatches('workspaceId', input.workspaceId, pane.workspaceId)
   if (pane.agentStatus === 'unknown') {
     throw new ConflictError(
-      `herdr がペイン ${input.paneId} でエージェントを検知していません。Claude Code / Codex が動いているペインを指定してください`,
+      `Rex がペイン ${input.paneId} でエージェントを検知していません。Claude Code / Codex が動いているペインを指定してください`,
       { code: 'agent_not_detected' }
     )
   }
@@ -116,7 +93,7 @@ export async function attachSession(
 
   const owner = todoRepo.findByHerdrPaneId(db, input.paneId)
   if (owner !== null && owner.id !== todoId) {
-    throw new ConflictError(`このherdrセッションは既に TODO #${owner.id} 「${owner.title}」に紐づいています`, {
+    throw new ConflictError(`このrexセッションは既に TODO #${owner.id} 「${owner.title}」に紐づいています`, {
       code: 'pane_in_use',
       todoId: owner.id,
     })
@@ -132,7 +109,7 @@ export async function attachSession(
   )
 }
 
-// 紐づけだけを外す。herdr のペインには触らない(閉じない)。
+// 紐づけだけを外す。Rex のペインには触らない(閉じない)。
 // 投入の記録(dispatched_at)は残す —— clearSessionIfWorkspace の注記を参照。
 export function detachSession(db: Database, todoId: number): Todo {
   const todo = todoRepo.getById(db, todoId)

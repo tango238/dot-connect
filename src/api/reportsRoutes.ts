@@ -76,7 +76,7 @@ export function createReportsRoutes(deps: AppDependencies): Hono {
       let queued = 0
       for (const todoId of draft.todoIds) {
         const before = listQueue(deps.db, weekStart).todos.length
-        // 生成で拾ったものは herdr に流す前提で入れる(Grill は後から通せる)。
+        // 生成で拾ったものは Rex に流す前提で入れる(Grill は後から通せる)。
         addToQueue(deps.db, weekStart, todoId, true)
         if (listQueue(deps.db, weekStart).todos.length > before) queued++
       }
@@ -108,7 +108,7 @@ export function createReportsRoutes(deps: AppDependencies): Hono {
     })
   })
 
-  // 行の「herdr」切り替え: 投入する対象か、自分でやるタスクか。
+  // 行の「Rex」切り替え: 投入する対象か、自分でやるタスクか。
   app.patch('/weekly/queue/:id', async (c) => {
     return handle(c, async () => {
       const { id } = parseOrThrow(idParamSchema, c.req.param())

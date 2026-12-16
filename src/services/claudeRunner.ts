@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ExecFn } from '../herdr/exec'
+import type { ExecFn } from '../rex/exec'
 import type { LlmAnalysis } from '../types'
 
 // 集計の内訳(reportService.aggregateDetails)。プロンプトには JSON のまま

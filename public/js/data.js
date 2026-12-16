@@ -62,16 +62,16 @@ export async function refreshLabelsAndMilestones() {
   setState({ labels, milestones })
 }
 
-export async function refreshHerdrStatus() {
-  const status = await api.herdrStatus()
-  setState({ herdr: status })
+export async function refreshRexStatus() {
+  const status = await api.rexStatus()
+  setState({ rex: status })
 }
 
 export async function loadInitial() {
-  const [todos, milestones, herdr, labels, workspaces, models, capabilities, settings] = await Promise.all([
+  const [todos, milestones, rex, labels, workspaces, models, capabilities, settings] = await Promise.all([
     api.listTodos(),
     api.listMilestones(),
-    api.herdrStatus(),
+    api.rexStatus(),
     api.listLabels(),
     api.listWorkspaces(),
     api.listModels(),
@@ -86,17 +86,17 @@ export async function loadInitial() {
     settings,
     todos,
     milestones,
-    herdr,
+    rex,
     labels,
     workspaces,
     models,
     capabilities,
-    loaded: { todos: true, milestones: true, herdr: true, labels: true, workspaces: true, models: true },
+    loaded: { todos: true, milestones: true, rex: true, labels: true, workspaces: true, models: true },
   })
 }
 
-export async function syncHerdrThenRefreshTodos() {
-  await api.herdrSync()
+export async function syncRexThenRefreshTodos() {
+  await api.rexSync()
   const todos = await api.listTodos()
   setState({ todos })
 }

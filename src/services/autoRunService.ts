@@ -2,9 +2,9 @@ import type { Database } from 'bun:sqlite'
 import * as appSettingsRepo from '../db/appSettingsRepo'
 
 // 自動投入(auto mode)の設定。有効なら、画面側(autoRun.js)が「今週終わらせる
-// タスク」の並びから、WIP可能数 − バッファ の空きがある間、上から順に herdr
+// タスク」の並びから、WIP可能数 − バッファ の空きがある間、上から順に rex
 // への投入を提案する。投入そのものは必ずユーザーの許可を待つ(勝手に始めると
-// herdr 側で権限の確認に引っかかることがあるため)ので、サーバー側は値を
+// Rex 側で権限の確認に引っかかることがあるため)ので、サーバー側は値を
 // 持つだけで、何も自動では動かさない。
 
 export const AUTO_RUN_ENABLED_KEY = 'auto_run_enabled'

@@ -51,7 +51,7 @@ function sessionValue(todo) {
 
 // detailRows の各行が属するまとまり。編集フォーム(todoFormFields.js)の
 // セクションと同じ見出しにして、閲覧と編集で項目の場所を揃える。
-export const DETAIL_GROUPS = ['状態', '優先度・日程', 'herdr 投入', '履歴']
+export const DETAIL_GROUPS = ['状態', '優先度・日程', 'Rex 投入', '履歴']
 
 /**
  * Builds the dialog's metadata rows. Rows whose underlying value is absent

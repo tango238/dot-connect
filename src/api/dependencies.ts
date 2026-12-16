@@ -1,7 +1,7 @@
-import type { HerdrCompatibilityMonitor } from '../herdr/compatibility'
+import type { RexCompatibilityMonitor } from '../rex/compatibility'
 import type { Database } from 'bun:sqlite'
-import type { ExecFn } from '../herdr/exec'
-import type { HerdrClient } from '../herdr/herdrClient'
+import type { ExecFn } from '../rex/exec'
+import type { RexClient } from '../rex/rexClient'
 import type { CalendarSync } from '../services/calendarSync'
 import type { Capabilities } from '../services/capabilitiesService'
 import type { ClaudeRunner } from '../services/claudeRunner'
@@ -12,24 +12,23 @@ export interface AppDependencies {
   // derive the default attachments directory (a sibling of the db file)
   // when no upload_dir setting has been explicitly configured.
   readonly dbPath: string
-  readonly herdr: HerdrClient
-  readonly herdrCompatibility?: HerdrCompatibilityMonitor
+  readonly rex: RexClient
+  readonly rexCompatibility?: RexCompatibilityMonitor
   readonly claudeRunner: ClaudeRunner
   // Google カレンダー(iCal 非公開 URL)の取得と予定のキャッシュ。ルートと
   // server.ts の定期取得が同じインスタンスを見る必要があるのでここに置く。
   readonly calendar: CalendarSync
   readonly exec: ExecFn
   // process.platform, injected so capabilities detection (and anything else
-  // gating herdr-dependent behavior) stays testable rather than reading the
+  // gating rex-dependent behavior) stays testable rather than reading the
   // global directly.
   readonly platform: string
-  readonly herdrBin: string
+  readonly rexBin: string
   readonly claudeBin: string
   // Launched instead of claudeBin when a dispatch's model is "codex".
   readonly codexBin: string
   // GitHub CLI binary used to look up linked PRs' titles/states.
   readonly ghBin: string
-  readonly terminalApp: string | null
   readonly port: number
   // Absolute path to a bundled MCP server binary (DOT_CONNECT_MCP_BIN), or
   // null when none is configured — surfaced read-only via GET /api/capabilities
@@ -44,7 +43,7 @@ export interface AppDependencies {
   // Parent of the throwaway dirs that 「対応してから登録」 sessions run in
   // (skillSessionService.ts). Omitted → the OS temp dir; tests point it at a tmp dir.
   readonly adhocTempRoot?: string
-  // Detects herdr/claude availability for the current platform. Called
+  // Detects rex/claude availability for the current platform. Called
   // lazily and cached by the caller (see server.ts's buildDependencies) so
   // the `which` probes only ever run once per process.
   readonly capabilities: () => Promise<Capabilities>

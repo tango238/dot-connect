@@ -11,14 +11,14 @@ import * as todoRepo from '../../src/db/todoRepo'
 import type {
   CreateWorkspaceParams,
   CreatedWorkspace,
-  HerdrAgentStatus,
-  HerdrClient,
-  HerdrSnapshot,
-} from '../../src/herdr/herdrClient'
-import { spawnExec } from '../../src/herdr/exec'
+  RexAgentStatus,
+  RexClient,
+  RexSnapshot,
+} from '../../src/rex/rexClient'
+import { spawnExec } from '../../src/rex/exec'
 import { buildAgentCommand, dispatchTodo, shellQuote } from '../../src/services/dispatchService'
 import { BadRequestError, ConflictError, NotFoundError } from '../../src/services/errors'
-import { herdrWorkspaceLabel } from '../../src/services/herdrWorkspaceLabel'
+import { rexWorkspaceLabel } from '../../src/services/rexWorkspaceLabel'
 
 let db: Database
 
@@ -29,7 +29,7 @@ beforeEach(() => {
 const noSleep = async (): Promise<void> => undefined
 const fastDeliveryOptions = { settleMs: 0, deliveryConfirmTimeoutMs: 0 }
 
-interface RecordedClient extends HerdrClient {
+interface RecordedClient extends RexClient {
   readonly createWorkspaceCalls: CreateWorkspaceParams[]
   readonly runInPaneCalls: { paneId: string; command: string }[]
   readonly submitPromptCalls: { paneId: string; text: string }[]
@@ -39,8 +39,8 @@ interface RecordedClient extends HerdrClient {
   readonly snapshotCalls: number[]
   failRunInPaneOnCall?: number
   failSubmitPromptOnCall?: number
-  agentStatusSequence: HerdrAgentStatus[]
-  postSendStatus: HerdrAgentStatus
+  agentStatusSequence: RexAgentStatus[]
+  postSendStatus: RexAgentStatus
 }
 
 function fakeClient(created: CreatedWorkspace): RecordedClient {
@@ -48,7 +48,7 @@ function fakeClient(created: CreatedWorkspace): RecordedClient {
     createWorkspaceCalls: [], runInPaneCalls: [], submitPromptCalls: [],
     sendKeysCalls: [], readPaneCalls: [], closeWorkspaceCalls: [], snapshotCalls: [],
     agentStatusSequence: ['idle'], postSendStatus: 'working',
-    async snapshot(): Promise<HerdrSnapshot> {
+    async snapshot(): Promise<RexSnapshot> {
       client.snapshotCalls.push(Date.now())
       const index = Math.min(client.snapshotCalls.length - 1, client.agentStatusSequence.length - 1)
       const agentStatus = client.submitPromptCalls.length
@@ -62,19 +62,19 @@ function fakeClient(created: CreatedWorkspace): RecordedClient {
     async runInPane(paneId, command) {
       client.runInPaneCalls.push({ paneId, command })
       if (client.runInPaneCalls.length === client.failRunInPaneOnCall) {
-        throw new Error('herdr pane run failed')
+        throw new Error('rex pane run failed')
       }
     },
     async submitPrompt(paneId, text) {
       client.submitPromptCalls.push({ paneId, text })
       if (client.submitPromptCalls.length === client.failSubmitPromptOnCall) {
-        throw new Error('herdr send text failed')
+        throw new Error('rex send text failed')
       }
     },
     async sendKeys(paneId, ...keys) { client.sendKeysCalls.push({ paneId, keys }) },
     async sendText() {},
     async readPane(paneId) { client.readPaneCalls.push(paneId); return '' },
-    async focusTab() {},
+    async focusSession() {},
     async closeWorkspace(workspaceId) { client.closeWorkspaceCalls.push(workspaceId) },
   }
   return client
@@ -134,7 +134,7 @@ describe('dispatchTodo', () => {
     ).rejects.toThrow(ConflictError)
   })
 
-  test('throws BadRequestError when the todo has no workspacePath and none is given at dispatch time, without calling herdr', async () => {
+  test('throws BadRequestError when the todo has no workspacePath and none is given at dispatch time, without calling rex', async () => {
     const todo = todoRepo.create(db, { title: 'no path set' })
     const client = fakeClient({ workspaceId: 'w8', tabId: 'w8:t1', paneId: 'w8:p1' })
     await expect(
@@ -160,7 +160,7 @@ describe('dispatchTodo', () => {
   })
 
   describe('workspacePath resolution at dispatch time', () => {
-    test('a dispatch-time workspacePath is used for the herdr workspace and persisted onto the todo', async () => {
+    test('a dispatch-time workspacePath is used for the rex workspace and persisted onto the todo', async () => {
       const todo = todoRepo.create(db, { title: 'x', workspacePath: '/tmp/old' })
       const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
 
@@ -170,7 +170,7 @@ describe('dispatchTodo', () => {
         workspacePath: '/tmp/new',
       })
 
-      expect(client.createWorkspaceCalls).toEqual([{ cwd: '/tmp/new', label: herdrWorkspaceLabel(todo) }])
+      expect(client.createWorkspaceCalls).toEqual([{ cwd: '/tmp/new', label: rexWorkspaceLabel(todo) }])
       expect(result.workspacePath).toBe('/tmp/new')
       expect(todoRepo.getById(db, todo.id)?.workspacePath).toBe('/tmp/new')
     })
@@ -186,7 +186,7 @@ describe('dispatchTodo', () => {
       })
 
       expect(client.createWorkspaceCalls).toEqual([
-        { cwd: '/tmp/assigned-at-dispatch', label: herdrWorkspaceLabel(todo) },
+        { cwd: '/tmp/assigned-at-dispatch', label: rexWorkspaceLabel(todo) },
       ])
       expect(result.workspacePath).toBe('/tmp/assigned-at-dispatch')
       expect(todoRepo.getById(db, todo.id)?.workspacePath).toBe('/tmp/assigned-at-dispatch')
@@ -198,7 +198,7 @@ describe('dispatchTodo', () => {
 
       await dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
 
-      expect(client.createWorkspaceCalls).toEqual([{ cwd: '/tmp/stored', label: herdrWorkspaceLabel(todo) }])
+      expect(client.createWorkspaceCalls).toEqual([{ cwd: '/tmp/stored', label: rexWorkspaceLabel(todo) }])
       expect(todoRepo.getById(db, todo.id)?.workspacePath).toBe('/tmp/stored')
     })
 
@@ -219,7 +219,7 @@ describe('dispatchTodo', () => {
       // The spec explicitly requires: resolve -> save -> prompt-length check
       // -> workspace creation. So the workspacePath IS saved even though the
       // dispatch as a whole fails on the very next step (prompt too long) —
-      // it's the user's own input and isn't tied to whether herdr ever gets
+      // it's the user's own input and isn't tied to whether rex ever gets
       // called.
       expect(todoRepo.getById(db, todo.id)?.workspacePath).toBe('/tmp/should-still-be-saved')
       expect(client.createWorkspaceCalls).toEqual([])
@@ -236,7 +236,7 @@ describe('dispatchTodo', () => {
           sleep: noSleep,
           workspacePath: '/tmp/kept-despite-rollback',
         })
-      ).rejects.toThrow('herdr pane run failed')
+      ).rejects.toThrow('rex pane run failed')
 
       expect(client.closeWorkspaceCalls).toEqual(['w1']) // rollback did happen
       const after = todoRepo.getById(db, todo.id)
@@ -340,7 +340,7 @@ describe('dispatchTodo', () => {
       expect(client.createWorkspaceCalls).toEqual([])
     })
 
-    test('rejects a dispatch-time model not in the allowlist with BadRequestError, without calling herdr', async () => {
+    test('rejects a dispatch-time model not in the allowlist with BadRequestError, without calling rex', async () => {
       const todo = todoRepo.create(db, { title: 'x', workspacePath: '/tmp' })
       const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
 
@@ -389,9 +389,9 @@ describe('dispatchTodo', () => {
 
     const result = await dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
 
-    // ここだけリテラルで固定する。他のケースは herdrWorkspaceLabel(todo) と
+    // ここだけリテラルで固定する。他のケースは rexWorkspaceLabel(todo) と
     // 突き合わせているので、その関数が壊れても両辺が同時に変わって気付けない
-    // ——書式そのものは herdrWorkspaceLabel.test.ts と、この1本が押さえる。
+    // ——書式そのものは rexWorkspaceLabel.test.ts と、この1本が押さえる。
     expect(client.createWorkspaceCalls).toEqual([
       { cwd: '/tmp/proj', label: `#${todo.id} Fix the bug` },
     ])
@@ -783,7 +783,7 @@ describe('dispatchTodo', () => {
         sleep: noSleep,
         promptBody: 'should never be recorded',
       })
-    ).rejects.toThrow('herdr send text failed')
+    ).rejects.toThrow('rex send text failed')
 
     expect(promptHistoryRepo.listAll(db)).toEqual([])
   })
@@ -820,7 +820,7 @@ describe('dispatchTodo', () => {
 
     await expect(
       dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
-    ).rejects.toThrow('herdr send text failed')
+    ).rejects.toThrow('rex send text failed')
 
     expect(workspacePathHistoryRepo.listAll(db)).toEqual([])
   })
@@ -832,7 +832,7 @@ describe('dispatchTodo', () => {
 
     await expect(
       dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
-    ).rejects.toThrow('herdr pane run failed')
+    ).rejects.toThrow('rex pane run failed')
 
     expect(client.closeWorkspaceCalls).toEqual(['w1'])
     const after = todoRepo.getById(db, todo.id)
@@ -851,7 +851,7 @@ describe('dispatchTodo', () => {
 
     await expect(
       dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
-    ).rejects.toThrow('herdr send text failed')
+    ).rejects.toThrow('rex send text failed')
 
     expect(client.closeWorkspaceCalls).toEqual(['w1'])
     expect(todoRepo.getById(db, todo.id)?.sessionState).toBeNull()
@@ -867,12 +867,12 @@ describe('dispatchTodo', () => {
 
     await expect(
       dispatchTodo(db, client, todo.id, { claudeBin: 'claude', sleep: noSleep })
-    ).rejects.toThrow('herdr pane run failed')
+    ).rejects.toThrow('rex pane run failed')
     // Rollback of the DB state is independent of closeWorkspace succeeding.
     expect(todoRepo.getById(db, todo.id)?.sessionState).toBeNull()
   })
 
-  test('throws BadRequestError before any herdr call when placeholder expansion blows past the prompt length cap', async () => {
+  test('throws BadRequestError before any rex call when placeholder expansion blows past the prompt length cap', async () => {
     const todo = todoRepo.create(db, { title: 'x'.repeat(100), workspacePath: '/tmp' })
     const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
     // 100-char title x 200 occurrences = 20,000 chars, well past the 8,000 cap.
@@ -939,7 +939,7 @@ describe('dispatchTodo with additional workspace directories', () => {
     expect(client.runInPaneCalls[0]?.command).toBe(`codex --add-dir '${extra[0]}' --add-dir '${extra[1]}'`)
   })
 
-  test('fails before any herdr call when an additional directory does not exist', async () => {
+  test('fails before any rex call when an additional directory does not exist', async () => {
     const missing = join(dirs, 'missing')
     const todo = todoRepo.create(db, { title: 't', workspacePath: '/tmp', additionalWorkspacePaths: [missing] })
     const client = fakeClient({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })

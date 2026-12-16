@@ -1,5 +1,5 @@
 // 実際の git を一時ディレクトリで動かす(ネットワークは使わない: origin は
-// ローカルの bare リポジトリ)。herdr はフェイク。
+// ローカルの bare リポジトリ)。Rex はフェイク。
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { createDatabase } from '../../src/db/database'
 import * as promptHistoryRepo from '../../src/db/promptHistoryRepo'
 import * as todoRepo from '../../src/db/todoRepo'
-import { spawnExec } from '../../src/herdr/exec'
-import type { HerdrClient } from '../../src/herdr/herdrClient'
+import { spawnExec } from '../../src/rex/exec'
+import type { RexClient } from '../../src/rex/rexClient'
 import { dispatchTodo } from '../../src/services/dispatchService'
 import { prepareDispatchWorktree } from '../../src/services/gitWorktree'
 
@@ -146,14 +146,14 @@ describe('prepareDispatchWorktree', () => {
   })
 })
 
-function fakeHerdr(failRun: boolean) {
+function fakeRex(failRun: boolean) {
   const cwds: string[] = []
   const commands: string[] = []
   // sendText(スラッシュコマンドの打ち込み)と submitPrompt を届いた順に
   const typed: string[] = []
   let sent = false
   const ids = { workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' }
-  const client: HerdrClient = {
+  const client: RexClient = {
     async snapshot() { return { panes: [{ ...ids, agentStatus: sent ? 'working' : 'idle' }] } },
     async createWorkspace({ cwd }) { cwds.push(cwd); return ids },
     async runInPane(_paneId, command) { commands.push(command); if (failRun) throw new Error('pane run failed') },
@@ -161,14 +161,14 @@ function fakeHerdr(failRun: boolean) {
     async sendKeys() {},
     async sendText(_paneId, text) { typed.push(text) },
     async readPane() { return '' },
-    async focusTab() {},
+    async focusSession() {},
     async closeWorkspace() {},
   }
   return { client, cwds, commands, typed }
 }
 
 describe('dispatchTodo with a worktree', () => {
-  const run = (client: HerdrClient, db: ReturnType<typeof createDatabase>, todoId: number) =>
+  const run = (client: RexClient, db: ReturnType<typeof createDatabase>, todoId: number) =>
     dispatchTodo(db, client, todoId, {
       claudeBin: 'claude',
       worktree: { exec: spawnExec, root },
@@ -179,27 +179,27 @@ describe('dispatchTodo with a worktree', () => {
   test('starts in the worktree and keeps the todo workspacePath', async () => {
     const db = createDatabase(':memory:')
     const todo = todoRepo.create(db, { title: 't', workspacePath: repo })
-    const herdr = fakeHerdr(false)
-    const result = await run(herdr.client, db, todo.id)
-    expect(herdr.cwds[0]!.startsWith(root)).toBe(true)
+    const rex = fakeRex(false)
+    const result = await run(rex.client, db, todo.id)
+    expect(rex.cwds[0]!.startsWith(root)).toBe(true)
     expect(result.workspacePath).toBe(repo)
     // 追加の作業ディレクトリが無ければ依頼文もコマンドも今まで通り
-    expect(herdr.typed).toEqual(['t'])
-    expect(herdr.commands).toEqual(['claude'])
+    expect(rex.typed).toEqual(['t'])
+    expect(rex.commands).toEqual(['claude'])
   })
 
   test('discards the new worktree when the agent fails to start', async () => {
     const db = createDatabase(':memory:')
     const todo = todoRepo.create(db, { title: 't', workspacePath: repo })
-    const herdr = fakeHerdr(true)
-    await expect(run(herdr.client, db, todo.id)).rejects.toThrow('pane run failed')
-    expect(existsSync(herdr.cwds[0]!)).toBe(false)
+    const rex = fakeRex(true)
+    await expect(run(rex.client, db, todo.id)).rejects.toThrow('pane run failed')
+    expect(existsSync(rex.cwds[0]!)).toBe(false)
     expect(await git(repo, 'branch', '--list', 'dc/*')).toBe('')
   })
 })
 
 describe('dispatchTodo with additional directories and worktrees', () => {
-  const run = (client: HerdrClient, db: ReturnType<typeof createDatabase>, todoId: number, promptBody?: string) =>
+  const run = (client: RexClient, db: ReturnType<typeof createDatabase>, todoId: number, promptBody?: string) =>
     dispatchTodo(db, client, todoId, {
       claudeBin: 'claude',
       worktree: { exec: spawnExec, root },
@@ -237,18 +237,18 @@ describe('dispatchTodo with additional directories and worktrees', () => {
       workspacePath: join(repo, 'sub'),
       additionalWorkspacePaths: [join(repo, 'sub2'), plain],
     })
-    const herdr = fakeHerdr(false)
-    await run(herdr.client, db, todo.id, '/pstack:poteto-mode 直す')
+    const rex = fakeRex(false)
+    await run(rex.client, db, todo.id, '/pstack:poteto-mode 直す')
 
     expect(await worktreeCount(repo)).toBe(2)
-    const worktree = join(herdr.cwds[0]!, '..')
-    expect(herdr.cwds[0]).toBe(join(worktree, 'sub') + '/')
-    expect(herdr.commands).toEqual([`claude --add-dir '${join(worktree, 'sub2')}/' '${plain}'`])
+    const worktree = join(rex.cwds[0]!, '..')
+    expect(rex.cwds[0]).toBe(join(worktree, 'sub') + '/')
+    expect(rex.commands).toEqual([`claude --add-dir '${join(worktree, 'sub2')}/' '${plain}'`])
     expect(existsSync(join(worktree, 'sub2', 'c.txt'))).toBe(true)
 
     // スラッシュコマンドは先頭のまま、対応表は末尾
-    expect(herdr.typed[0]).toBe('/pstack:poteto-mode ')
-    const body = herdr.typed[1]!
+    expect(rex.typed[0]).toBe('/pstack:poteto-mode ')
+    const body = rex.typed[1]!
     expect(body.startsWith('直す\n\n## 作業ディレクトリ\n')).toBe(true)
     expect(body).toContain(`- ${join(repo, 'sub')} → ${join(worktree, 'sub')}/`)
     expect(body).toContain(`- ${join(repo, 'sub2')} → ${join(worktree, 'sub2')}/`)
@@ -260,33 +260,33 @@ describe('dispatchTodo with additional directories and worktrees', () => {
   test('the repository root and its subdirectory share a single worktree', async () => {
     const db = createDatabase(':memory:')
     const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [join(repo, 'sub')] })
-    const herdr = fakeHerdr(false)
-    await run(herdr.client, db, todo.id)
+    const rex = fakeRex(false)
+    await run(rex.client, db, todo.id)
     expect(await worktreeCount(repo)).toBe(2)
-    expect(herdr.commands).toEqual([`claude --add-dir '${join(herdr.cwds[0]!, 'sub')}/'`])
+    expect(rex.commands).toEqual([`claude --add-dir '${join(rex.cwds[0]!, 'sub')}/'`])
   })
 
   test('discards every new worktree, newest first, when the agent fails to start', async () => {
     const repo2 = await secondRepo()
     const db = createDatabase(':memory:')
     const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [repo2] })
-    const herdr = fakeHerdr(true)
-    await expect(run(herdr.client, db, todo.id)).rejects.toThrow('pane run failed')
-    expect(herdr.commands[0]).toContain('--add-dir')
+    const rex = fakeRex(true)
+    await expect(run(rex.client, db, todo.id)).rejects.toThrow('pane run failed')
+    expect(rex.commands[0]).toContain('--add-dir')
     for (const dir of [repo, repo2]) {
       expect(await worktreeCount(dir)).toBe(1)
       expect(await git(dir, 'branch', '--list', 'dc/*')).toBe('')
     }
   })
 
-  test('discards the worktrees already made when a later directory cannot be prepared, before herdr', async () => {
+  test('discards the worktrees already made when a later directory cannot be prepared, before rex', async () => {
     const repo2 = await secondRepo()
     rmSync(join(tmp, 'origin2.git'), { recursive: true })
     const db = createDatabase(':memory:')
     const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [repo2] })
-    const herdr = fakeHerdr(false)
-    await expect(run(herdr.client, db, todo.id)).rejects.toThrow('worktree を用意できませんでした')
-    expect(herdr.cwds).toEqual([])
+    const rex = fakeRex(false)
+    await expect(run(rex.client, db, todo.id)).rejects.toThrow('worktree を用意できませんでした')
+    expect(rex.cwds).toEqual([])
     expect(await worktreeCount(repo)).toBe(1)
     expect(await git(repo, 'branch', '--list', 'dc/*')).toBe('')
   })
@@ -294,9 +294,9 @@ describe('dispatchTodo with additional directories and worktrees', () => {
   test('rejects a prompt that only the directory map pushes past the cap, discarding the worktree', async () => {
     const db = createDatabase(':memory:')
     const todo = todoRepo.create(db, { title: 't', workspacePath: repo, additionalWorkspacePaths: [join(repo, 'sub')] })
-    const herdr = fakeHerdr(false)
-    await expect(run(herdr.client, db, todo.id, 'x'.repeat(7990))).rejects.toThrow('プロンプトが長すぎます')
-    expect(herdr.cwds).toEqual([])
+    const rex = fakeRex(false)
+    await expect(run(rex.client, db, todo.id, 'x'.repeat(7990))).rejects.toThrow('プロンプトが長すぎます')
+    expect(rex.cwds).toEqual([])
     expect(await worktreeCount(repo)).toBe(1)
     expect(await git(repo, 'branch', '--list', 'dc/*')).toBe('')
   })

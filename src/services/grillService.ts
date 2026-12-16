@@ -1,11 +1,11 @@
-// Grill: TODO を herdr 上の Claude Code セッションとの対話で詰める。
+// Grill: TODO を Rex 上の Claude Code セッションとの対話で詰める。
 //
 // dot-connect が持つ一時ディレクトリ(<db dir>/grill/todo-<id>)に TODO.md と
-// 手順書 GRILL.md を置き、そこを cwd にした herdr セッションで claude を起動する。
+// 手順書 GRILL.md を置き、そこを cwd にした Rex セッションで claude を起動する。
 // インタビューが終わるとセッション側が GRILLED.md を書き、ユーザーが Grilled を
 // 押すとそれを TODO のタイトル・詳細に反映して、セッションとディレクトリを畳む。
 //
-// Grill のセッションは todo の herdr セッションそのものとして記録する
+// Grill のセッションは todo の Rex セッションそのものとして記録する
 // (markDispatched)。「セッションを開く」・statusSync・WIP の数え方・削除時の
 // ガードがそのまま効くようにするため。一方で作業そのものではないので、
 // dispatch_events / prompt_history / workspace_path_history には残さない。
@@ -16,9 +16,9 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import * as todoRepo from '../db/todoRepo'
 import { syncQueueDispatch } from './weekQueueService'
-import { ExecTimeoutError } from '../herdr/exec'
-import type { HerdrClient } from '../herdr/herdrClient'
-import { assertPromptTextSupported } from '../herdr/promptArgs'
+import { ExecTimeoutError } from '../rex/exec'
+import type { RexClient } from '../rex/rexClient'
+import { assertPromptTextSupported } from '../rex/promptArgs'
 import { logger } from '../logger'
 import type { Todo } from '../types'
 import {
@@ -32,7 +32,7 @@ import {
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
 import grillInstructions from './grillInstructions.md' with { type: 'text' }
 import { parseGrilledResult } from './grillResult'
-import { herdrWorkspaceLabel } from './herdrWorkspaceLabel'
+import { rexWorkspaceLabel } from './rexWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
 
 export const GRILL_DIR_NAME = 'grill'
@@ -109,7 +109,7 @@ function ensureGrillable(todo: Todo | null, todoId: number): Todo {
     throw new ConflictError('このTODOは既に Grill 中です')
   }
   if (todo.sessionState !== null) {
-    throw new ConflictError('herdrセッションが残っているため Grill できません。先にセッションを終了してください')
+    throw new ConflictError('Rexセッションが残っているため Grill できません。先にセッションを終了してください')
   }
   return todo
 }
@@ -156,7 +156,7 @@ export interface GrillStartResult extends Todo {
 
 async function startGrillOnce(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todo: Todo,
   options: GrillOptions
 ): Promise<GrillStartResult> {
@@ -167,7 +167,7 @@ async function startGrillOnce(
     options.allowedModels ?? DEFAULT_ALLOWED_MODELS
   )
   assertPromptTextSupported(GRILL_START_PROMPT)
-  await herdr.assertDispatchCompatible?.()
+  await rex.assertDispatchCompatible?.()
 
   const dir = grillDirFor(options.grillRoot, todoId)
   if (!isOwnedGrillDir(dir, todoId)) {
@@ -178,9 +178,9 @@ async function startGrillOnce(
   let workspaceId: string | null = null
   try {
     const workspace = await createLoggedWorkspace(
-      herdr,
+      rex,
       todoId,
-      herdrWorkspaceLabel({ id: todoId, title: `Grill ${todo.title}` }),
+      rexWorkspaceLabel({ id: todoId, title: `Grill ${todo.title}` }),
       dir
     )
     workspaceId = workspace.workspaceId
@@ -192,7 +192,7 @@ async function startGrillOnce(
     todoRepo.setGrillDir(db, todoId, dir)
 
     const promptDelivered = await launchAgentSession(
-      herdr,
+      rex,
       workspace,
       command,
       'Claude Code',
@@ -207,7 +207,7 @@ async function startGrillOnce(
     return { ...started, promptDelivered }
   } catch (err) {
     if (workspaceId !== null) {
-      await rollbackDispatch(db, herdr, todoId, workspaceId, err)
+      await rollbackDispatch(db, rex, todoId, workspaceId, err)
     }
     removeGrillDir(dir, todoId)
     todoRepo.setGrillDir(db, todoId, null)
@@ -217,13 +217,13 @@ async function startGrillOnce(
 
 export async function startGrill(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number,
   options: GrillOptions
 ): Promise<GrillStartResult> {
   // 確認から枠の確保まで await を挟まないので、並行した要求に割り込まれない。
   const todo = ensureGrillable(todoRepo.getById(db, todoId), todoId)
-  return withDispatchSlot(db, todoId, () => startGrillOnce(db, herdr, todo, options))
+  return withDispatchSlot(db, todoId, () => startGrillOnce(db, rex, todo, options))
 }
 
 // --- Grilled -------------------------------------------------------------
@@ -238,16 +238,16 @@ function readResult(dir: string): string | null {
   return readFileSync(path, 'utf8')
 }
 
-// pane がまだ herdr にあるか。聞けなければ undefined(呼び出し側は fail closed)。
-async function paneAlive(herdr: HerdrClient, paneId: string | null, todoId: number): Promise<boolean | undefined> {
+// pane がまだ Rex にあるか。聞けなければ undefined(呼び出し側は fail closed)。
+async function paneAlive(rex: RexClient, paneId: string | null, todoId: number): Promise<boolean | undefined> {
   if (paneId === null) {
     return false
   }
   try {
-    const snapshot = await herdr.snapshot()
+    const snapshot = await rex.snapshot()
     return snapshot.panes.some((pane) => pane.paneId === paneId)
   } catch (err) {
-    logger.warn('Could not check the herdr pane of a grilling todo', {
+    logger.warn('Could not check the rex pane of a grilling todo', {
       todoId,
       paneId,
       message: err instanceof Error ? err.message : String(err),
@@ -256,14 +256,14 @@ async function paneAlive(herdr: HerdrClient, paneId: string | null, todoId: numb
   }
 }
 
-async function closeGrillSession(db: Database, herdr: HerdrClient, todo: Todo): Promise<void> {
+async function closeGrillSession(db: Database, rex: RexClient, todo: Todo): Promise<void> {
   if (todo.herdrWorkspaceId !== null) {
     try {
-      await herdr.closeWorkspace(todo.herdrWorkspaceId)
+      await rex.closeWorkspace(todo.herdrWorkspaceId)
     } catch (err) {
       // 反映自体は済んでいるので失敗にはしない。残ったワークスペースは
-      // dot-connect の管理から外れるので、ユーザーが herdr 側で閉じる。
-      logger.warn('Failed to close the herdr workspace of a finished grill', {
+      // dot-connect の管理から外れるので、ユーザーが Rex 側で閉じる。
+      logger.warn('Failed to close the rex workspace of a finished grill', {
         todoId: todo.id,
         workspaceId: todo.herdrWorkspaceId,
         message: err instanceof Error ? err.message : String(err),
@@ -283,14 +283,14 @@ function cancelGrill(db: Database, todoId: number): void {
 }
 
 async function waitForResult(
-  herdr: HerdrClient,
+  rex: RexClient,
   todo: Todo,
   dir: string,
   options: GrillOptions
 ): Promise<string | null> {
   const paneId = todo.herdrPaneId!
   try {
-    await herdr.submitPrompt(paneId, GRILL_NUDGE_PROMPT)
+    await rex.submitPrompt(paneId, GRILL_NUDGE_PROMPT)
   } catch (err) {
     // 届いたかどうか分からないだけで、待つ価値はある。
     if (!(err instanceof ExecTimeoutError)) throw err
@@ -309,7 +309,7 @@ async function waitForResult(
 
 async function finishGrillOnce(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number,
   options: GrillOptions
 ): Promise<Todo> {
@@ -324,10 +324,10 @@ async function finishGrillOnce(
 
   let text = readResult(dir)
   if (text === null) {
-    const alive = await paneAlive(herdr, todo.herdrPaneId, todoId)
+    const alive = await paneAlive(rex, todo.herdrPaneId, todoId)
     if (alive === undefined) {
       throw new ConflictError(
-        'herdrセッションの状態を確認できません。herdr を起動してから再度 Grilled を押してください',
+        'Rexセッションの状態を確認できません。Rex を起動してから再度 Grilled を押してください',
         { code: 'session_unverified' }
       )
     }
@@ -338,7 +338,7 @@ async function finishGrillOnce(
         { code: 'grill_cancelled' }
       )
     }
-    text = await waitForResult(herdr, todo, dir, options)
+    text = await waitForResult(rex, todo, dir, options)
     if (text === null) {
       throw new ConflictError(
         'まだ結果(GRILLED.md)が書かれていません。セッションでインタビューを終えて GRILLED.md を書いてもらってから、もう一度 Grilled を押してください',
@@ -351,7 +351,7 @@ async function finishGrillOnce(
   const result = parseGrilledResult(text)
   todoRepo.update(db, todoId, { title: result.title, description: result.description })
   todoRepo.markGrilled(db, todoId)
-  await closeGrillSession(db, herdr, todo)
+  await closeGrillSession(db, rex, todo)
   cleanupGrill(db, todoId)
 
   const finished = todoRepo.getById(db, todoId)
@@ -359,8 +359,8 @@ async function finishGrillOnce(
     throw new Error(`Failed to load todo ${todoId} after finishing grill`)
   }
   // Grill 前に「自分でやる」として今週の一覧に入れていた TODO は、Grilled に
-  // なった時点で herdr に投入する対象へ切り替える(明示的に「自分でやる」と
-  // 指定してあればそのまま)。herdr か自分かは TODO 側で決まるので、一覧側で
+  // なった時点で Rex に投入する対象へ切り替える(明示的に「自分でやる」と
+  // 指定してあればそのまま)。Rex か自分かは TODO 側で決まるので、一覧側で
   // 登録し直す必要はない。
   syncQueueDispatch(db, finished)
   return finished
@@ -368,7 +368,7 @@ async function finishGrillOnce(
 
 export async function finishGrill(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number,
   options: GrillOptions
 ): Promise<Todo> {
@@ -382,7 +382,7 @@ export async function finishGrill(
   }
   pending.add(todoId)
   try {
-    return await finishGrillOnce(db, herdr, todoId, options)
+    return await finishGrillOnce(db, rex, todoId, options)
   } catch (err) {
     if (err instanceof BadRequestError) {
       logger.warn('GRILLED.md could not be parsed', { todoId, message: err.message })

@@ -3,9 +3,9 @@
 // modules under lib/.
 
 // The API reports only *whether* a capability is available, never why — a
-// missing herdr binary and an unsupported OS both arrive as `false`. So one
+// missing rex binary and an unsupported OS both arrive as `false`. So one
 // message covers both cases rather than guessing at a cause we can't see.
-const UNAVAILABLE = 'この環境では herdr/claude が見つからないため利用できません'
+const UNAVAILABLE = 'この環境では Rex/claude が見つからないため利用できません'
 
 /**
  * Why the dispatch action is unavailable, or null when it's usable.
@@ -18,7 +18,7 @@ export function dispatchDisabledReason(caps) {
   return caps.dispatch ? null : UNAVAILABLE
 }
 
-/** Same contract as dispatchDisabledReason, for focusing a herdr session. */
+/** Same contract as dispatchDisabledReason, for focusing a rex session. */
 export function sessionFocusDisabledReason(caps) {
   if (caps === null || caps === undefined) return null
   return caps.sessionFocus ? null : UNAVAILABLE

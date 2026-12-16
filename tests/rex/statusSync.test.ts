@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import type { Database } from 'bun:sqlite'
 import { createDatabase } from '../../src/db/database'
 import * as todoRepo from '../../src/db/todoRepo'
-import type { HerdrClient, HerdrSnapshot } from '../../src/herdr/herdrClient'
-import { parseSqliteUtcMs, syncStatuses } from '../../src/herdr/statusSync'
+import type { RexClient, RexSnapshot } from '../../src/rex/rexClient'
+import { parseSqliteUtcMs, syncStatuses } from '../../src/rex/statusSync'
 
 let db: Database
 
@@ -11,7 +11,7 @@ beforeEach(() => {
   db = createDatabase(':memory:')
 })
 
-function fakeClient(snapshot: HerdrSnapshot): HerdrClient {
+function fakeClient(snapshot: RexSnapshot): RexClient {
   return {
     snapshot: async () => snapshot,
     createWorkspace: async () => {
@@ -22,7 +22,7 @@ function fakeClient(snapshot: HerdrSnapshot): HerdrClient {
     sendKeys: async () => undefined,
     sendText: async () => undefined,
     readPane: async () => '',
-    focusTab: async () => undefined,
+    focusSession: async () => undefined,
     closeWorkspace: async () => undefined,
   }
 }
@@ -68,7 +68,7 @@ describe('syncStatuses', () => {
     expect(todoRepo.getById(db, todo.id)?.sessionState).toBe('working')
   })
 
-  test('clears the herdr session linkage entirely when the pane is no longer in the snapshot', async () => {
+  test('clears the rex session linkage entirely when the pane is no longer in the snapshot', async () => {
     const todo = todoRepo.create(db, { title: 'x' })
     todoRepo.markDispatched(db, todo.id, {
       herdrWorkspaceId: 'w1',
@@ -100,7 +100,7 @@ describe('syncStatuses', () => {
     expect(result.updatedCount).toBe(0)
   })
 
-  test('clears the herdr session linkage when a still-present pane reports unknown well past the dispatch grace period', async () => {
+  test('clears the rex session linkage when a still-present pane reports unknown well past the dispatch grace period', async () => {
     const todo = todoRepo.create(db, { title: 'x' })
     const dispatched = todoRepo.markDispatched(db, todo.id, {
       herdrWorkspaceId: 'w1',

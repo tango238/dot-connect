@@ -2,17 +2,13 @@
 // デフォルトブランチを取り直し、そこから TODO ごとのブランチ dc/todo-<id> を
 // 切った worktree でエージェントを起動する。元の作業ツリーは触らない。
 //
-// `herdr worktree create` は使わない: herdr 0.9.3 では元のリポジトリ用の
-// ワークスペースまで開き、起動場所も worktree の最上位に固定され、ブランチが
-// origin/<default> を追跡する。
-//
 // 途中で失敗したら投入ごと中止する(元の作業ディレクトリへは逃げない)。
 // 一度投入できた worktree は未コミット・未 push の作業が残りうるので消さない。
 
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import type { ExecFn, ExecResult } from '../herdr/exec'
+import type { ExecFn, ExecResult } from '../rex/exec'
 import { logger } from '../logger'
 import { ConflictError } from './errors'
 

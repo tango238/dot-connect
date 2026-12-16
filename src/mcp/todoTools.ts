@@ -7,12 +7,12 @@ export const listTodosShape = {
   milestoneId: z.number().int().positive().optional().describe('このマイルストーンIDに紐づくTODOだけに絞り込む'),
 }
 
-// herdr投入(dispatch)自体はMCP経由で実行できない(意図的に非公開。README参照)
+// Rex投入(dispatch)自体はMCP経由で実行できない(意図的に非公開。README参照)
 // が、投入時に必須になるworkspacePathの値はMCP経由で作成/更新したTODOにも
 // 引き継がれる。ここで設定しておかないと、後で(dot-connectのWeb UIから)
 // 投入しようとした際にワークスペース未設定エラーになるため、その旨を明記する。
 const WORKSPACE_PATH_DESCRIPTION =
-  'TODOをherdrに投入して実行する際の作業ディレクトリ(絶対パス)。作成/更新時点では任意だが、実際に投入(dispatch)する際には必須になる。ここで設定しておくと投入時にそのまま使われる(投入時に別のパスを指定した場合はそちらが優先され、このTODOの設定として上書き保存される)。'
+  'TODOをrexに投入して実行する際の作業ディレクトリ(絶対パス)。作成/更新時点では任意だが、実際に投入(dispatch)する際には必須になる。ここで設定しておくと投入時にそのまま使われる(投入時に別のパスを指定した場合はそちらが優先され、このTODOの設定として上書き保存される)。'
 
 // 追加の作業ディレクトリ。投入時に Claude Code / Codex へ --add-dir で渡す。
 const ADDITIONAL_WORKSPACE_PATHS_DESCRIPTION =
@@ -89,22 +89,20 @@ export const updateTodoShape = {
     .enum(['herdr', 'self'])
     .nullable()
     .optional()
-    .describe('herdr に投入する TODO か(herdr)、自分でやる TODO か(self)。null で自動(作業ディレクトリがあるか Grilled 済みなら herdr)に戻す。'),
+    .describe('Rex に投入する TODO か(値は互換のため herdr)、自分でやる TODO か(self)。null で自動(作業ディレクトリがあるか Grilled 済みなら Rex)に戻す。'),
 }
 
 export const idOnlyShape = { id: z.number().int().positive() }
 
-// herdr は自分のペイン内で起動したプロセスに HERDR_WORKSPACE_ID / HERDR_TAB_ID /
-// HERDR_PANE_ID を渡す。Claude Code が起動する stdio MCP サーバー(このプロセス)
-// もそれを引き継ぐので、herdr のペイン内で動く Claude Code からは引数無しで
-// 「いま自分がいるセッション」を紐づけられる。
-export const HERDR_PANE_ID_ENV = 'HERDR_PANE_ID'
-export const HERDR_TAB_ID_ENV = 'HERDR_TAB_ID'
-export const HERDR_WORKSPACE_ID_ENV = 'HERDR_WORKSPACE_ID'
+// Rex は端末の中で起動したプロセスに、その端末(block)の ID を REX_BLOCK で渡す。
+// Claude Code が起動する stdio MCP サーバー(このプロセス)もそれを引き継ぐので、
+// Rex の端末で動く Claude Code からは引数無しで「いま自分がいるセッション」を
+// 紐づけられる。タブとセッションの ID はサーバーが端末の ID から引く。
+export const REX_BLOCK_ENV = 'REX_BLOCK'
 
-export const NO_HERDR_PANE_MESSAGE =
-  `herdr のペインIDが分かりません。この MCP サーバーは herdr のペイン内で起動されていない(環境変数 ${HERDR_PANE_ID_ENV} が無い)ので、` +
-  'シェルで `echo $HERDR_PANE_ID` を実行して得た値を paneId に渡してください'
+export const NO_REX_PANE_MESSAGE =
+  `Rex の端末のIDが分かりません。この MCP サーバーは Rex の端末で起動されていない(環境変数 ${REX_BLOCK_ENV} が無い)ので、` +
+  'シェルで `echo $REX_BLOCK` を実行して得た値を paneId に渡してください'
 
 export const linkTodoSessionShape = {
   id: z.number().int().positive().describe('紐づけるTODOのID'),
@@ -113,14 +111,10 @@ export const linkTodoSessionShape = {
     .min(1)
     .optional()
     .describe(
-      `herdr のペインID。省略時は環境変数 ${HERDR_PANE_ID_ENV}(herdr のペイン内で起動された Claude Code から呼ばれていれば自動で入る)。`
+      `Rex の端末(block)のID。省略時は環境変数 ${REX_BLOCK_ENV}(Rex の端末で起動された Claude Code から呼ばれていれば自動で入る)。`
     ),
-  tabId: z.string().min(1).optional().describe(`herdr のタブID(任意。省略時は ${HERDR_TAB_ID_ENV}。herdr の実測値と照合するだけ)`),
-  workspaceId: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(`herdr のワークスペースID(任意。省略時は ${HERDR_WORKSPACE_ID_ENV}。herdr の実測値と照合するだけ)`),
+  tabId: z.string().min(1).optional().describe('Rex のタブ(window)のID(任意。Rex の実測値と照合するだけ)'),
+  workspaceId: z.string().min(1).optional().describe('Rex のセッションのID(任意。Rex の実測値と照合するだけ)'),
 }
 
 export const addPullRequestShape = {
@@ -222,26 +216,14 @@ function envValue(env: NodeJS.ProcessEnv, key: string): string | undefined {
   return value !== undefined && value.length > 0 ? value : undefined
 }
 
-// Resolves the herdr identifiers from args first, then from the environment
-// herdr injects into its panes. Exported for tests; the server passes
-// process.env.
-export function resolveHerdrSessionIds(
+// Takes the pane ID from args first, then from the environment Rex gives its
+// terminals. Exported for tests; the server passes process.env.
+export function resolveRexSessionIds(
   args: Omit<LinkTodoSessionArgs, 'id'>,
   env: NodeJS.ProcessEnv
 ): { paneId: string; tabId?: string; workspaceId?: string } | null {
-  const paneId = args.paneId ?? envValue(env, HERDR_PANE_ID_ENV)
-  if (paneId === undefined) {
-    return null
-  }
-  // tab/workspace from the env only make sense alongside the env's own pane
-  // id — an explicit paneId for some other pane must not be checked against
-  // this process's tab/workspace.
-  const fromEnv = args.paneId === undefined
-  return {
-    paneId,
-    tabId: args.tabId ?? (fromEnv ? envValue(env, HERDR_TAB_ID_ENV) : undefined),
-    workspaceId: args.workspaceId ?? (fromEnv ? envValue(env, HERDR_WORKSPACE_ID_ENV) : undefined),
-  }
+  const paneId = args.paneId ?? envValue(env, REX_BLOCK_ENV)
+  return paneId === undefined ? null : { ...args, paneId }
 }
 
 export function linkTodoSession(
@@ -251,9 +233,9 @@ export function linkTodoSession(
 ) {
   return runTool(async () => {
     const { id, ...rest } = args
-    const ids = resolveHerdrSessionIds(rest, env)
+    const ids = resolveRexSessionIds(rest, env)
     if (ids === null) {
-      throw new Error(NO_HERDR_PANE_MESSAGE)
+      throw new Error(NO_REX_PANE_MESSAGE)
     }
     return client.request('POST', `/api/todos/${id}/session`, ids)
   })

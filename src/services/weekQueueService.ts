@@ -9,7 +9,7 @@ import { addDaysLocal } from './localDate'
 // 無ければその週の日曜(週末)を自動で入れる。既に期日があればそのまま
 // (来週の期日でも動かさない。動かすなら一覧の期日欄で)。
 
-// 一覧の 1 行: TODO と、herdr に投入する対象か(週ごとの印)。
+// 一覧の 1 行: TODO と、Rex に投入する対象か(週ごとの印)。
 export type QueuedTodo = Todo & { readonly dispatch: boolean }
 
 export interface WeekQueue {
@@ -31,15 +31,15 @@ export function listQueue(db: Database, weekStart: string): WeekQueue {
   return { weekStart, weekEnd: weekEndOf(weekStart), todos }
 }
 
-/** herdr に投入する対象かを切り替える。その週に無ければ false。 */
+/** Rex に投入する対象かを切り替える。その週に無ければ false。 */
 export function setQueueDispatch(db: Database, weekStart: string, todoId: number, dispatch: boolean): boolean {
   return weekQueueRepo.setDispatch(db, weekStart, todoId, dispatch)
 }
 
 /**
- * その TODO を herdr に投入する対象にするか(週の一覧の「herdr」「自分」の印)。
+ * その TODO を Rex に投入する対象にするか(週の一覧の「Rex」「自分」の印)。
  * TODO 側の明示指定(dispatchMode)が最優先。無ければ自動: 作業ディレクトリが
- * あるか Grilled 済みなら herdr、どちらも無ければ自分でやるタスク。
+ * あるか Grilled 済みなら Rex、どちらも無ければ自分でやるタスク。
  * フロント側の同じ判定は public/js/lib/dispatchMode.js。
  */
 export function queueDispatchFor(todo: Pick<Todo, 'dispatchMode' | 'workspacePath' | 'grilledAt'>): boolean {
@@ -58,8 +58,8 @@ export function syncQueueDispatch(db: Database, todo: Todo): number {
 }
 
 /**
- * 週に足す(既にあれば並びも herdr の印も変えない)。期日が無ければ週末を入れる。
- * dispatch(herdr に投入する対象か)を省くと queueDispatchFor(TODO 側の判定)
+ * 週に足す(既にあれば並びも Rex の印も変えない)。期日が無ければ週末を入れる。
+ * dispatch(Rex に投入する対象か)を省くと queueDispatchFor(TODO 側の判定)
  * になる。
  * @throws NotFoundError TODO が無いとき
  */

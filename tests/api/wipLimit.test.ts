@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import * as appSettingsRepo from '../../src/db/appSettingsRepo'
 import * as todoRepo from '../../src/db/todoRepo'
 import { WIP_LIMIT_ENABLED_KEY, WIP_LIMIT_KEY } from '../../src/services/wipLimitService'
-import { createTestApp, readJson, type FakeHerdrClient } from './testApp'
+import { createTestApp, readJson, type FakeRexClient } from './testApp'
 
 type Deps = ReturnType<typeof createTestApp>['deps']
 
@@ -66,7 +66,7 @@ describe('WIP制限と投入', () => {
     expect(res.status).toBe(409)
     expect(body.code).toBe('wip_limit_reached')
     expect(body.wip).toEqual({ count: 2, limit: 2 })
-    expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toEqual([])
+    expect((deps.rex as FakeRexClient).createWorkspaceCalls).toEqual([])
   })
 
   test('完了したTODOは枠を空ける', async () => {
@@ -104,9 +104,9 @@ describe('WIP制限と投入', () => {
   })
 })
 
-describe('herdrセッションが残るTODOの削除', () => {
+describe('Rexセッションが残るTODOの削除', () => {
   function livePane(deps: Deps, paneId: string) {
-    ;(deps.herdr as FakeHerdrClient).nextSnapshot = {
+    ;(deps.rex as FakeRexClient).nextSnapshot = {
       panes: [{ paneId, tabId: 'w7:t1', workspaceId: 'w7', agentStatus: 'idle' }],
     }
   }
@@ -144,10 +144,10 @@ describe('herdrセッションが残るTODOの削除', () => {
     expect(todoRepo.getById(deps.db, todo.id)).toBeNull()
   })
 
-  test('herdr に聞けなければ消さない', async () => {
+  test('Rex に聞けなければ消さない', async () => {
     const { app, deps } = createTestApp()
     const todo = linkedTodo(deps, 'a', 7)
-    ;(deps.herdr as FakeHerdrClient).snapshotError = new Error('herdr down')
+    ;(deps.rex as FakeRexClient).snapshotError = new Error('rex down')
 
     const res = await app.request(`/api/todos/${todo.id}`, { method: 'DELETE' })
     const body = await readJson(res)
@@ -156,10 +156,10 @@ describe('herdrセッションが残るTODOの削除', () => {
     expect(todoRepo.getById(deps.db, todo.id)).not.toBeNull()
   })
 
-  test('セッションの無いTODOは herdr に聞かずに消せる', async () => {
+  test('セッションの無いTODOは Rex に聞かずに消せる', async () => {
     const { app, deps } = createTestApp()
     const todo = todoRepo.create(deps.db, { title: 'x' })
-    ;(deps.herdr as FakeHerdrClient).snapshotError = new Error('herdr down')
+    ;(deps.rex as FakeRexClient).snapshotError = new Error('rex down')
 
     const res = await app.request(`/api/todos/${todo.id}`, { method: 'DELETE' })
     expect(res.status).toBe(200)

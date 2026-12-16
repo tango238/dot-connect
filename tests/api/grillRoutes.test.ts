@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as todoRepo from '../../src/db/todoRepo'
 import { grillDirFor } from '../../src/services/grillService'
-import { createTestApp, readJson, type FakeHerdrClient } from './testApp'
+import { createTestApp, readJson, type FakeRexClient } from './testApp'
 
 let tmp: string
 let grillRoot: string
@@ -44,8 +44,8 @@ describe('POST /api/todos/:id/grill', () => {
     expect(body.data.herdrWorkspaceId).toBe('w1')
     expect(body.data.dispatchedAt).not.toBeNull()
     expect(existsSync(join(body.data.grillDir, 'GRILL.md'))).toBe(true)
-    const herdr = ctx.deps.herdr as FakeHerdrClient
-    expect(herdr.runInPaneCalls[0]?.command).toBe('claude --permission-mode acceptEdits')
+    const rex = ctx.deps.rex as FakeRexClient
+    expect(rex.runInPaneCalls[0]?.command).toBe('claude --permission-mode acceptEdits')
   })
 
   test('returns 400 outside macOS', async () => {
@@ -91,7 +91,7 @@ describe('POST /api/todos/:id/grilled', () => {
     expect(body.data.grillDir).toBeNull()
     expect(body.data.sessionState).toBeNull()
     expect(body.data.herdrWorkspaceId).toBeNull()
-    expect((ctx.deps.herdr as FakeHerdrClient).closeWorkspaceCalls).toEqual(['w1'])
+    expect((ctx.deps.rex as FakeRexClient).closeWorkspaceCalls).toEqual(['w1'])
     expect(existsSync(dir)).toBe(false)
   })
 
@@ -110,7 +110,7 @@ describe('POST /api/todos/:id/grilled', () => {
   test('returns 409 grill_cancelled and cancels when the session is gone without a result', async () => {
     const ctx = grillApp()
     const { todo, dir } = await startGrilling(ctx)
-    ;(ctx.deps.herdr as FakeHerdrClient).nextSnapshot = { panes: [] }
+    ;(ctx.deps.rex as FakeRexClient).nextSnapshot = { panes: [] }
 
     const res = await ctx.app.request(`/api/todos/${todo.id}/grilled`, { method: 'POST' })
     const body = await readJson(res)
@@ -156,7 +156,7 @@ describe('grill cleanup on complete and delete', () => {
   test('completing removes the grill dir even when the workspace is left open', async () => {
     const ctx = grillApp()
     const { todo, dir } = await startGrilling(ctx)
-    ;(ctx.deps.herdr as FakeHerdrClient).snapshotError = new Error('herdr down')
+    ;(ctx.deps.rex as FakeRexClient).snapshotError = new Error('rex down')
 
     const res = await ctx.app.request(`/api/todos/${todo.id}/complete`, { method: 'POST' })
     const body = await readJson(res)
@@ -170,7 +170,7 @@ describe('grill cleanup on complete and delete', () => {
   test('deleting a todo whose grill session has ended removes the grill dir', async () => {
     const ctx = grillApp()
     const { todo, dir } = await startGrilling(ctx)
-    ;(ctx.deps.herdr as FakeHerdrClient).nextSnapshot = { panes: [] }
+    ;(ctx.deps.rex as FakeRexClient).nextSnapshot = { panes: [] }
 
     const res = await ctx.app.request(`/api/todos/${todo.id}`, { method: 'DELETE' })
 

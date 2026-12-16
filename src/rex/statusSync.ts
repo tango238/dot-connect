@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite'
 import * as todoRepo from '../db/todoRepo'
-import type { HerdrAgentStatus, HerdrClient } from './herdrClient'
+import type { RexAgentStatus, RexClient } from './rexClient'
 import type { SessionState } from '../types'
 
 export interface SyncResult {
@@ -28,7 +28,7 @@ export function parseSqliteUtcMs(value: string | null): number | null {
   return Number.isNaN(ms) ? null : ms
 }
 
-function toSessionState(status: HerdrAgentStatus): SessionState | undefined {
+function toSessionState(status: RexAgentStatus): SessionState | undefined {
   if (status === 'unknown') {
     return undefined
   }
@@ -48,10 +48,10 @@ function isWithinDispatchGracePeriod(dispatchedAt: string | null, nowMs: number)
 
 export async function syncStatuses(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   now: () => number = () => Date.now()
 ): Promise<SyncResult> {
-  const snapshot = await herdr.snapshot()
+  const snapshot = await rex.snapshot()
   const statusByPaneId = new Map(snapshot.panes.map((p) => [p.paneId, p.agentStatus]))
   const nowMs = now()
 

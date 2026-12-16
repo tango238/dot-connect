@@ -11,7 +11,7 @@
 // hook is the only channel). Also reachable directly from the browser
 // console via openSettingsDialog().
 
-import { herdrCompatibilityHtml } from './lib/herdrCompatibility.js'
+import { rexCompatibilityHtml } from './lib/rexCompatibility.js'
 import { api } from './api.js'
 import { buildSettingsRows } from './lib/settingsInfo.js'
 import { getState, setState, subscribe } from './state.js'
@@ -39,27 +39,27 @@ let calendarBusy = false
 let newCalendarDraft = { name: '', url: '' }
 let openingNotes = false
 let installingSkill = false
-let herdrInfo = null
-let checkingHerdr = false
-let herdrError = ''
+let rexInfo = null
+let checkingRex = false
+let rexError = ''
 
-function renderHerdr() {
-  const host = $('#settings-herdr')
-  if (host) host.innerHTML = herdrCompatibilityHtml(herdrInfo, checkingHerdr, herdrError)
+function renderRex() {
+  const host = $('#settings-rex')
+  if (host) host.innerHTML = rexCompatibilityHtml(rexInfo, checkingRex, rexError)
 }
 
-async function loadHerdr(force = false) {
-  if (checkingHerdr) return
-  checkingHerdr = true
-  herdrError = ''
-  renderHerdr()
+async function loadRex(force = false) {
+  if (checkingRex) return
+  checkingRex = true
+  rexError = ''
+  renderRex()
   try {
-    herdrInfo = await (force ? api.checkHerdrCompatibility() : api.herdrCompatibility())
+    rexInfo = await (force ? api.checkRexCompatibility() : api.rexCompatibility())
   } catch (err) {
-    herdrError = err.message
+    rexError = err.message
   } finally {
-    checkingHerdr = false
-    if (open) renderHerdr()
+    checkingRex = false
+    if (open) renderRex()
   }
 }
 
@@ -83,7 +83,7 @@ function uploadDirValue() {
 }
 
 // Rendered into its own container, separate from the read-only rows above:
-// those re-render on every state change (the 10s herdr poll included), and
+// those re-render on every state change (the 10s rex poll included), and
 // rebuilding this row's <input> along with them would drop the caret — and
 // any unsaved path — mid-typing.
 function renderUploadRow() {
@@ -113,7 +113,7 @@ function idleMinutesValue() {
   return idleDraft ?? (settings?.idleRecapMinutes != null ? String(settings.idleRecapMinutes) : '')
 }
 
-// herdr 上の Claude Code セッションが GET /api/settings で読む値。dot-connect
+// Rex 上の Claude Code セッションが GET /api/settings で読む値。dot-connect
 // 自身はこの値で何もしない(セッション側のループが判断に使う)。
 function renderIdleRow() {
   const host = $('#settings-idle-recap-row')
@@ -130,7 +130,7 @@ function renderIdleRow() {
       </div>
       <button type="button" class="btn" data-action="save-idle-recap" ${loading || savingIdle ? 'disabled' : ''}>保存</button>
     </div>
-    <p class="field-hint">herdr のセッションが、ユーザーからの応答がこの時間途絶えたときに recap を作業ログへ自動記録します。1〜1440分。セッション側は次回のチェック時にこの値を読み直します。</p>`
+    <p class="field-hint">Rex のセッションが、ユーザーからの応答がこの時間途絶えたときに recap を作業ログへ自動記録します。1〜1440分。セッション側は次回のチェック時にこの値を読み直します。</p>`
 }
 
 function wipEnabledValue() {
@@ -158,7 +158,7 @@ function renderWipRow() {
       </div>
       <button type="button" class="btn" data-action="save-wip" ${disabled}>保存</button>
     </div>
-    <p class="field-hint">有効にすると、herdr のセッションが残っている未完了TODOが WIP可能数(1〜30件)に達した時点で、それ以上 herdr へ投入できなくなります。投入するには実行中のTODOを完了にするか削除してください。左のメニューに使用状況が表示されます。</p>`
+    <p class="field-hint">有効にすると、Rex のセッションが残っている未完了TODOが WIP可能数(1〜30件)に達した時点で、それ以上 Rex へ投入できなくなります。投入するには実行中のTODOを完了にするか削除してください。左のメニューに使用状況が表示されます。</p>`
 }
 
 function formatCalendarStatus(status) {
@@ -406,7 +406,7 @@ function renderDialog() {
     <div id="settings-wip-row" class="settings-section"></div>
     <div id="settings-calendar-row" class="settings-section"></div>
     <div id="settings-skill-row" class="settings-section"></div>
-    <section id="settings-herdr" class="settings-section" aria-live="polite"></section>
+    <section id="settings-rex" class="settings-section" aria-live="polite"></section>
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" data-action="close-settings">閉じる</button>
     </div>`
@@ -415,7 +415,7 @@ function renderDialog() {
   renderWipRow()
   renderCalendarRow()
   renderSkillRow()
-  renderHerdr()
+  renderRex()
 }
 
 async function loadSettings() {
@@ -450,7 +450,7 @@ export function openSettingsDialog() {
   renderDialog()
   void loadSettings()
   void loadCalendars()
-  void loadHerdr()
+  void loadRex()
 }
 
 /**
@@ -566,8 +566,8 @@ function handleDialogClick(ev) {
   const action = btn.dataset.action
   if (action === 'close-settings') {
     closeDialog()
-  } else if (action === 'check-herdr') {
-    void loadHerdr(true)
+  } else if (action === 'check-rex') {
+    void loadRex(true)
   } else if (action === 'copy-setting') {
     void copyRow(Number(btn.dataset.index))
   } else if (action === 'save-upload-dir') {
@@ -592,12 +592,12 @@ function handleDialogClick(ev) {
 }
 
 export function initSettingsDialog() {
-  $('#herdr-compatibility-settings')?.addEventListener('click', openSettingsDialog)
-  window.addEventListener('focus', () => { if (open) void loadHerdr() })
+  $('#rex-compatibility-settings')?.addEventListener('click', openSettingsDialog)
+  window.addEventListener('focus', () => { if (open) void loadRex() })
   document.addEventListener('visibilitychange', () => {
-    if (open && !document.hidden) void loadHerdr()
+    if (open && !document.hidden) void loadRex()
   })
-  setInterval(() => { if (open && !document.hidden) void loadHerdr() }, 60_000)
+  setInterval(() => { if (open && !document.hidden) void loadRex() }, 60_000)
   $('#settings-backdrop').addEventListener('click', (ev) => {
     if (ev.target.id === 'settings-backdrop') closeDialog()
   })

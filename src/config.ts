@@ -1,14 +1,14 @@
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
-import { DEFAULT_HERDR_CHECK_INTERVAL_MS } from './herdr/compatibility'
-import { logger } from './logger'
+import { DEFAULT_REX_CHECK_INTERVAL_MS } from './rex/compatibility'
 import { parseAllowedModels } from './services/modelValidation'
 
 export interface Config {
   readonly port: number
   readonly dbPath: string
-  readonly herdrBin: string
-  readonly herdrCheckIntervalMs: number
+  readonly rexBin: string
+  readonly rexCheckIntervalMs: number
   readonly claudeBin: string
   // Launched instead of claudeBin when a TODO's model is "codex".
   readonly codexBin: string
@@ -16,7 +16,6 @@ export interface Config {
   // Nothing breaks when it is missing or unauthenticated — the lookup fails
   // and the reason is stored alongside the link (see githubPrService.ts).
   readonly ghBin: string
-  readonly terminalApp: string | null
   readonly host: string
   readonly apiToken: string | null
   readonly allowedModels: readonly string[]
@@ -48,20 +47,15 @@ const PROJECT_ROOT = resolve(import.meta.dir, '..')
 const DEFAULT_DB_PATH = resolve(PROJECT_ROOT, 'data', 'dot-connect.db')
 const DEFAULT_STATIC_DIR = resolve(PROJECT_ROOT, 'public')
 
-// osascript embeds this value inside a double-quoted AppleScript string
-// (`tell application "<terminalApp>" to activate`), so it is restricted to a
-// safe character set to rule out any injection through the env var.
-const TERMINAL_APP_PATTERN = /^[A-Za-z0-9 .-]+$/
-
-function readTerminalApp(raw: string | undefined): string | null {
-  if (raw === undefined) {
-    return null
-  }
-  if (!TERMINAL_APP_PATTERN.test(raw)) {
-    logger.warn('Ignoring invalid TERMINAL_APP value', { value: raw })
-    return null
-  }
-  return raw
+// Rex.app は PATH に何も置かない(rex が PATH に入るのは Rex の端末の中だけ)
+// ので、アプリが入れるサーバー同梱の CLI、アプリ本体の CLI の順に探す。PATH の
+// `rex` は最後: Homebrew には別物の rex(Perl のツール)もある。
+function defaultRexBin(): string {
+  const candidates = [
+    join(homedir(), 'Library', 'Application Support', 'com.superlogical.rex', 'RexServer', 'Versions', 'Current', 'Rex Server.app', 'Contents', 'MacOS', 'rex'),
+    '/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex',
+  ]
+  return candidates.find((path) => existsSync(path)) ?? 'rex'
 }
 
 // A DB_PATH the caller sets is always honored, but a relative one is
@@ -107,9 +101,9 @@ function readOptionalString(raw: string | undefined): string | null {
 }
 
 function readConfig(env: NodeJS.ProcessEnv): Config {
-  const herdrCheckIntervalMs = Number(env.DOT_CONNECT_HERDR_CHECK_INTERVAL_MS ?? DEFAULT_HERDR_CHECK_INTERVAL_MS)
-  if (!Number.isSafeInteger(herdrCheckIntervalMs) || herdrCheckIntervalMs < 60_000 || herdrCheckIntervalMs > 30 * 86400_000) {
-    throw new Error('DOT_CONNECT_HERDR_CHECK_INTERVAL_MS must be between 60000 and 2592000000')
+  const rexCheckIntervalMs = Number(env.DOT_CONNECT_REX_CHECK_INTERVAL_MS ?? DEFAULT_REX_CHECK_INTERVAL_MS)
+  if (!Number.isSafeInteger(rexCheckIntervalMs) || rexCheckIntervalMs < 60_000 || rexCheckIntervalMs > 30 * 86400_000) {
+    throw new Error('DOT_CONNECT_REX_CHECK_INTERVAL_MS must be between 60000 and 2592000000')
   }
   const port = Number(env.PORT ?? '5757')
   if (!Number.isInteger(port) || port <= 0) {
@@ -129,12 +123,11 @@ function readConfig(env: NodeJS.ProcessEnv): Config {
   return {
     port,
     dbPath: resolveDbPath(env.DB_PATH),
-    herdrBin: env.HERDR_BIN ?? 'herdr',
-    herdrCheckIntervalMs,
+    rexBin: readOptionalString(env.REX_BIN) ?? defaultRexBin(),
+    rexCheckIntervalMs,
     claudeBin: env.CLAUDE_BIN ?? 'claude',
     codexBin: env.CODEX_BIN ?? 'codex',
     ghBin: env.GH_BIN ?? 'gh',
-    terminalApp: readTerminalApp(env.TERMINAL_APP),
     host,
     apiToken,
     allowedModels: parseAllowedModels(env.DOT_CONNECT_ALLOWED_MODELS),

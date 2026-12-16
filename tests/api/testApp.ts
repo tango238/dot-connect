@@ -1,14 +1,14 @@
 import { Hono } from 'hono'
 import { createDatabase } from '../../src/db/database'
-import type { ExecFn } from '../../src/herdr/exec'
-import type { CreatedWorkspace, HerdrAgentStatus, HerdrClient, HerdrSnapshot } from '../../src/herdr/herdrClient'
+import type { ExecFn } from '../../src/rex/exec'
+import type { CreatedWorkspace, RexAgentStatus, RexClient, RexSnapshot } from '../../src/rex/rexClient'
 import type { AppDependencies } from '../../src/api/dependencies'
 import { createApiRoutes } from '../../src/api/routes'
 import { createCalendarSync } from '../../src/services/calendarSync'
 import type { ClaudeRunner } from '../../src/services/claudeRunner'
 import type { LlmAnalysis } from '../../src/types'
 
-export interface FakeHerdrClient extends HerdrClient {
+export interface FakeRexClient extends RexClient {
   readonly createWorkspaceCalls: unknown[]
   readonly runInPaneCalls: { paneId: string; command: string }[]
   readonly submitPromptCalls: { paneId: string; text: string }[]
@@ -18,7 +18,7 @@ export interface FakeHerdrClient extends HerdrClient {
   readonly focusTabCalls: string[]
   readonly closeWorkspaceCalls: string[]
   nextWorkspace: CreatedWorkspace
-  nextSnapshot: HerdrSnapshot
+  nextSnapshot: RexSnapshot
   snapshotError: Error | null
   // When true (default), snapshot() reports the dispatched pane as
   // 'working' once submitPrompt has been called for it — simulating claude
@@ -32,7 +32,7 @@ export interface FakeHerdrClient extends HerdrClient {
 // idle, so dispatch's post-`claude` readiness poll (see dispatchService.ts)
 // succeeds immediately for tests that don't care about that path — override
 // nextSnapshot to exercise the polling/timeout/rollback behavior instead.
-function defaultSnapshotFor(workspace: CreatedWorkspace): HerdrSnapshot {
+function defaultSnapshotFor(workspace: CreatedWorkspace): RexSnapshot {
   return {
     panes: [
       {
@@ -45,15 +45,15 @@ function defaultSnapshotFor(workspace: CreatedWorkspace): HerdrSnapshot {
   }
 }
 
-function withWorkingStatus(snapshot: HerdrSnapshot, paneId: string): HerdrSnapshot {
+function withWorkingStatus(snapshot: RexSnapshot, paneId: string): RexSnapshot {
   return {
     panes: snapshot.panes.map((p) =>
-      p.paneId === paneId ? { ...p, agentStatus: 'working' as HerdrAgentStatus } : p
+      p.paneId === paneId ? { ...p, agentStatus: 'working' as RexAgentStatus } : p
     ),
   }
 }
 
-export function createFakeHerdrClient(): FakeHerdrClient {
+export function createFakeRexClient(): FakeRexClient {
   const createWorkspaceCalls: unknown[] = []
   const runInPaneCalls: { paneId: string; command: string }[] = []
   const submitPromptCalls: { paneId: string; text: string }[] = []
@@ -64,7 +64,7 @@ export function createFakeHerdrClient(): FakeHerdrClient {
   const closeWorkspaceCalls: string[] = []
   const nextWorkspace: CreatedWorkspace = { workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' }
 
-  const client: FakeHerdrClient = {
+  const client: FakeRexClient = {
     createWorkspaceCalls,
     runInPaneCalls,
     submitPromptCalls,
@@ -112,7 +112,7 @@ export function createFakeHerdrClient(): FakeHerdrClient {
       const lastSent = [...submitPromptCalls].reverse().find((c) => c.paneId === paneId)
       return lastSent?.text ?? ''
     },
-    async focusTab(tabId) {
+    async focusSession({ tabId }) {
       focusTabCalls.push(tabId)
     },
     async closeWorkspace(workspaceId) {
@@ -177,24 +177,23 @@ export interface RawTestAppContext {
 // withDefaultOrigin would silently supply the very header under test.
 export function createRawTestApp(overrides: Partial<AppDependencies> = {}): RawTestAppContext {
   const db = createDatabase(':memory:')
-  const herdr = createFakeHerdrClient()
+  const rex = createFakeRexClient()
   const exec: ExecFn = async () => ({ stdout: '', stderr: '', exitCode: 0 })
   const claudeRunner = createFakeClaudeRunner({ summary: 's', warnings: [], suggestions: [] })
 
   const deps: AppDependencies = {
     db,
     dbPath: ':memory:',
-    herdr,
+    rex,
     claudeRunner,
     // 既定ではネットワークに出ない(URL を設定したテストだけ fetch を差し込む)。
     calendar: createCalendarSync({ db, fetch: async () => new Response('offline', { status: 503 }) }, { zone: 'Asia/Tokyo' }),
     exec,
     platform: 'darwin',
-    herdrBin: 'herdr',
+    rexBin: 'rex',
     claudeBin: 'claude',
     codexBin: 'codex',
     ghBin: 'gh',
-    terminalApp: null,
     port: DEFAULT_TEST_PORT,
     apiToken: null,
     isLoopback: true,

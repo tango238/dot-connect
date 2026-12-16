@@ -1,4 +1,4 @@
-// "Dispatch this todo to herdr" dialog: lets the user edit the prompt text
+// "Dispatch this todo to rex" dialog: lets the user edit the prompt text
 // before it's sent, insert a saved snippet, or reuse a recent one from
 // history — instead of the old one-click dispatch straight from the todo
 // row (which always just sent the title verbatim).
@@ -23,7 +23,7 @@ import { getWorkspacePathHistory, loadWorkspacePathHistory } from './workspacePa
 
 let dialogTodo = null // the todo being dispatched, or null while closed
 let promptValue = ''
-// Where herdr should run this dispatch. Prefilled from the todo's saved
+// Where rex should run this dispatch. Prefilled from the todo's saved
 // workspacePath (if any) but always editable here — dispatch persists
 // whatever the user submits back onto the todo as the new default.
 let workspacePathValue = ''
@@ -134,7 +134,7 @@ function selectedAttachmentPaths() {
     .map((a) => a.path)
 }
 
-// The single place that assembles the text herdr will actually receive.
+// The single place that assembles the text rex will actually receive.
 // Both the preview and submitDispatch build off this, so a checked
 // attachment can never show up in one but not the other.
 function assemblePromptText() {
@@ -176,7 +176,7 @@ function previewBlock() {
 
 // Greyed out with the reason on hover — rather than hidden — when this
 // environment can't dispatch at all: the rest of the dialog (prompt text,
-// snippets) is still worth reading and editing even where herdr is missing.
+// snippets) is still worth reading and editing even where rex is missing.
 function submitButton() {
   const { capabilities, settings, todos } = getState()
   const reason = dispatchDisabledReason(capabilities) ?? wipBlockedReason(settings, todos)
@@ -195,10 +195,10 @@ function renderDialog() {
   backdrop.hidden = false
   $('#prompt-dialog').innerHTML = `
     <div class="modal-head">
-      <h2>herdrに投入するプロンプト</h2>
+      <h2>Rexに投入するプロンプト</h2>
       <button type="button" class="btn btn-ghost" data-action="close-prompt-dialog" aria-label="閉じる">×</button>
     </div>
-    <p class="modal-sub">「${escapeHtml(dialogTodo.title)}」を herdr の Claude Code セッションに投入します。</p>
+    <p class="modal-sub">「${escapeHtml(dialogTodo.title)}」を Rex の Claude Code セッションに投入します。</p>
     <div class="form-field grow">
       <label for="prompt-workspace-input">作業ディレクトリ(workspacePath)</label>
       <input id="prompt-workspace-input" type="text" list="workspace-datalist" required value="${escapeHtml(workspacePathValue)}" placeholder="例: /Users/you/projects/my-app (登録済みから選択、または自由入力)">
@@ -220,7 +220,6 @@ function renderDialog() {
     ${placeholderChips()}
     ${attachmentsPanel()}
     ${previewBlock()}
-    <p class="prompt-hint">※ 改行は送信時に空白へ変換されます(herdrの仕様)</p>
     <div class="prompt-tools">
       <button type="button" class="btn btn-ghost" data-action="toggle-snippet-panel">スニペットを挿入</button>
       <button type="button" class="btn btn-ghost" data-action="toggle-history-panel">履歴から選ぶ</button>
@@ -432,7 +431,7 @@ async function submitDispatch() {
         `「${todo.title}」を投入しましたが、プロンプトの到達を確認できませんでした。セッションを開いて確認してください。`
       )
     } else {
-      toast(`「${escapeHtml(todo.title)}」を herdr に投入しました`)
+      toast(`「${escapeHtml(todo.title)}」を Rex に投入しました`)
     }
     closeDialog()
     await refreshTodos()

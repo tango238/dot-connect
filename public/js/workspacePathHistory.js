@@ -1,6 +1,6 @@
 // Recently-used workspace paths: the workspacePath counterpart to the
 // prompt history panel. Recorded automatically on every successful dispatch
-// (never on merely saving a TODO), so this list is "directories herdr has
+// (never on merely saving a TODO), so this list is "directories rex has
 // actually run in".
 //
 // Rendered inside the workspace manager modal as a second section below the
@@ -59,7 +59,7 @@ function historyRow(entry) {
 export function renderWorkspacePathHistory() {
   const rows = history.length
     ? history.map(historyRow).join('')
-    : `<p class="prompt-panel-empty">herdrに投入した作業ディレクトリがここに履歴として残ります。</p>`
+    : `<p class="prompt-panel-empty">Rexに投入した作業ディレクトリがここに履歴として残ります。</p>`
   return `<div class="prompt-panel-head">
       <span>最近使ったパス(最大50件)</span>
       <button type="button" class="btn btn-ghost del-btn" data-action="clear-workspace-history">履歴をすべて消去</button>

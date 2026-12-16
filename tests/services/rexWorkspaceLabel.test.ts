@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import {
   LABEL_TITLE_COLUMNS,
   displayColumns,
-  herdrWorkspaceLabel,
-} from '../../src/services/herdrWorkspaceLabel'
+  rexWorkspaceLabel,
+} from '../../src/services/rexWorkspaceLabel'
 
 describe('displayColumns', () => {
   test('全角は2カラム、半角は1カラムで数える', () => {
@@ -24,11 +24,11 @@ describe('displayColumns', () => {
   })
 })
 
-describe('herdrWorkspaceLabel', () => {
+describe('rexWorkspaceLabel', () => {
   const todo = (id: number, title: string) => ({ id, title })
 
   test('短いタイトルはそのまま "#<id> <title>"', () => {
-    expect(herdrWorkspaceLabel(todo(79, '高級貸出品の追加工数'))).toBe('#79 高級貸出品の追加工数')
+    expect(rexWorkspaceLabel(todo(79, '高級貸出品の追加工数'))).toBe('#79 高級貸出品の追加工数')
   })
 
   test('日本語も英語も同じ表示幅で切る', () => {
@@ -36,71 +36,71 @@ describe('herdrWorkspaceLabel', () => {
     // 18文字 = 36カラム ちょうど。切られない。
     const exact = '脈天神のみにチェックイン時のメールに'
     expect(displayColumns(exact)).toBe(36)
-    expect(herdrWorkspaceLabel(todo(78, exact))).toBe(`#78 ${exact}`)
+    expect(rexWorkspaceLabel(todo(78, exact))).toBe(`#78 ${exact}`)
 
     // 36カラムを超えたら…を付けて切る
     const long = '脈天神のみにチェックイン時のメールにアンケートURLを送付する'
-    const label = herdrWorkspaceLabel(todo(78, long))
+    const label = rexWorkspaceLabel(todo(78, long))
     expect(label.startsWith('#78 ')).toBe(true)
     expect(label.endsWith('…')).toBe(true)
     expect(displayColumns(label.slice('#78 '.length, -1))).toBeLessThanOrEqual(36)
 
     // 英語だけのタイトルは同じ36カラムぶん、つまり倍の文字数が入る
     const english = 'a'.repeat(50)
-    const englishLabel = herdrWorkspaceLabel(todo(1, english))
+    const englishLabel = rexWorkspaceLabel(todo(1, english))
     expect(englishLabel).toBe(`#1 ${'a'.repeat(36)}…`)
   })
 
   test('切る位置が全角の途中に来ても文字を割らない', () => {
     // 35カラム目までしか入らない場合、全角1文字を丸ごと落とす
     const title = `${'a'.repeat(35)}あい`
-    const label = herdrWorkspaceLabel(todo(1, title))
+    const label = rexWorkspaceLabel(todo(1, title))
     expect(label).toBe(`#1 ${'a'.repeat(35)}…`)
   })
 
   test('絵文字で終わる位置でもサロゲートペアを割らない', () => {
     const title = `${'a'.repeat(35)}🔥🔥`
-    expect(herdrWorkspaceLabel(todo(1, title))).toBe(`#1 ${'a'.repeat(35)}…`)
+    expect(rexWorkspaceLabel(todo(1, title))).toBe(`#1 ${'a'.repeat(35)}…`)
   })
 
   test('改行と連続空白は1つの半角スペースに畳む', () => {
-    // ラベルに改行が入ると herdr 側の表示が崩れる
-    expect(herdrWorkspaceLabel(todo(5, 'A\nB'))).toBe('#5 A B')
-    expect(herdrWorkspaceLabel(todo(5, 'A   B\t\tC'))).toBe('#5 A B C')
-    expect(herdrWorkspaceLabel(todo(5, '  余白つき  '))).toBe('#5 余白つき')
+    // ラベルに改行が入ると Rex 側の表示が崩れる
+    expect(rexWorkspaceLabel(todo(5, 'A\nB'))).toBe('#5 A B')
+    expect(rexWorkspaceLabel(todo(5, 'A   B\t\tC'))).toBe('#5 A B C')
+    expect(rexWorkspaceLabel(todo(5, '  余白つき  '))).toBe('#5 余白つき')
   })
 
   test('タイトルが空、または空白だけなら番号だけにする', () => {
     for (const title of ['', '   ', '\n\t']) {
-      expect(herdrWorkspaceLabel(todo(42, title))).toBe('#42')
+      expect(rexWorkspaceLabel(todo(42, title))).toBe('#42')
     }
   })
 })
 
-describe('herdrWorkspaceLabel の壊れやすい入力', () => {
+describe('rexWorkspaceLabel の壊れやすい入力', () => {
   const todo = (id: number, title: string) => ({ id, title })
   const codePoints = (s: string) => [...s].map((c) => c.codePointAt(0)!.toString(16)).join(' ')
 
   test('全角スペースも半角1つに畳む', () => {
     // JS の \s は U+3000 を含む。意図した挙動なのでテストに残す。
-    expect(herdrWorkspaceLabel(todo(5, 'A\u3000B'))).toBe('#5 A B')
-    expect(herdrWorkspaceLabel(todo(5, '\u3000\u3000'))).toBe('#5')
+    expect(rexWorkspaceLabel(todo(5, 'A\u3000B'))).toBe('#5 A B')
+    expect(rexWorkspaceLabel(todo(5, '\u3000\u3000'))).toBe('#5')
   })
 
   test('制御文字と双方向制御はラベルに残さない', () => {
-    // タイトルは herdr の一覧に描かれるので、ANSIエスケープが素通りすると
+    // タイトルは Rex の一覧に描かれるので、ANSIエスケープが素通りすると
     // 他プロセスの端末描画が壊れる。
-    expect(herdrWorkspaceLabel(todo(1, 'safe\u001B[31mred'))).toBe('#1 safe[31mred')
-    expect(herdrWorkspaceLabel(todo(1, 'a\u007Fb'))).toBe('#1 ab')
-    expect(herdrWorkspaceLabel(todo(1, 'a\u202Eb'))).toBe('#1 ab')
-    expect(herdrWorkspaceLabel(todo(1, 'a\u200Bb'))).toBe('#1 ab')
+    expect(rexWorkspaceLabel(todo(1, 'safe\u001B[31mred'))).toBe('#1 safe[31mred')
+    expect(rexWorkspaceLabel(todo(1, 'a\u007Fb'))).toBe('#1 ab')
+    expect(rexWorkspaceLabel(todo(1, 'a\u202Eb'))).toBe('#1 ab')
+    expect(rexWorkspaceLabel(todo(1, 'a\u200Bb'))).toBe('#1 ab')
   })
 
   test('ZWJ で繋いだ絵文字は1書記素として扱い、途中で割らない', () => {
     const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'
     expect(displayColumns(family)).toBe(2)
     // 35カラム使ったあとに幅2の書記素は入らないので、丸ごと落ちる
-    const label = herdrWorkspaceLabel(todo(1, `${'a'.repeat(35)}${family}`))
+    const label = rexWorkspaceLabel(todo(1, `${'a'.repeat(35)}${family}`))
     expect(label).toBe(`#1 ${'a'.repeat(35)}…`)
     expect(codePoints(label)).not.toContain('200d')
   })
@@ -108,7 +108,7 @@ describe('herdrWorkspaceLabel の壊れやすい入力', () => {
   test('国旗を片割れの地域表示記号にしない', () => {
     const flag = '\u{1F1EF}\u{1F1F5}'
     expect(displayColumns(flag)).toBe(2)
-    expect(herdrWorkspaceLabel(todo(1, `${'a'.repeat(35)}${flag}`))).toBe(`#1 ${'a'.repeat(35)}…`)
+    expect(rexWorkspaceLabel(todo(1, `${'a'.repeat(35)}${flag}`))).toBe(`#1 ${'a'.repeat(35)}…`)
   })
 
   test('結合文字つきの仮名を2文字ぶんの幅に数えない', () => {
@@ -117,13 +117,13 @@ describe('herdrWorkspaceLabel の壊れやすい入力', () => {
     const ga = '\u304B\u3099'
     expect(displayColumns(ga)).toBe(2)
     expect(displayColumns(ga.repeat(18))).toBe(36)
-    expect(herdrWorkspaceLabel(todo(1, ga.repeat(18)))).toBe(`#1 ${ga.repeat(18)}`)
+    expect(rexWorkspaceLabel(todo(1, ga.repeat(18)))).toBe(`#1 ${ga.repeat(18)}`)
   })
 
   test('タイトルが何であれラベル全体の幅は有界', () => {
     // title は API 側で200文字までに制限されている(schemas.ts)。
     for (const title of ['a'.repeat(200), '漢'.repeat(200), '\u{1F525}'.repeat(200)]) {
-      expect(displayColumns(herdrWorkspaceLabel(todo(12345, title)))).toBeLessThanOrEqual(44)
+      expect(displayColumns(rexWorkspaceLabel(todo(12345, title)))).toBeLessThanOrEqual(44)
     }
   })
 })
@@ -162,13 +162,13 @@ describe('sanitizeTitle の取りこぼし', () => {
   const todo = (id: number, title: string) => ({ id, title })
 
   test('NEL(U+0085)は改行と同じく空白に畳む（消して単語をくっつけない）', () => {
-    expect(herdrWorkspaceLabel(todo(1, 'A\u0085B'))).toBe('#1 A B')
+    expect(rexWorkspaceLabel(todo(1, 'A\u0085B'))).toBe('#1 A B')
   })
 
   test('対にならない末尾のZWJは残さない', () => {
     // ZWJ は絵文字の連結に要るので落とさないが、単独で末尾に残るのは残骸。
-    expect(herdrWorkspaceLabel(todo(1, 'abc\u200D'))).toBe('#1 abc')
-    const label = herdrWorkspaceLabel(todo(1, 'a'.repeat(34) + 'b\u200D\u{1F468}'))
+    expect(rexWorkspaceLabel(todo(1, 'abc\u200D'))).toBe('#1 abc')
+    const label = rexWorkspaceLabel(todo(1, 'a'.repeat(34) + 'b\u200D\u{1F468}'))
     expect(label.endsWith('\u200D…')).toBe(false)
   })
 })

@@ -82,7 +82,7 @@ export async function addTodoToCurrentWeek(todoId) {
 }
 
 /** 並びの TODO を、state にあれば最新のそれで、無ければ取得時のもので返す。
- * 各要素に queueDispatch(herdr に投入する対象か)を付ける。 */
+ * 各要素に queueDispatch(Rex に投入する対象か)を付ける。 */
 export function queueTodos() {
   const byId = new Map(getState().todos.map((t) => [t.id, t]))
   return queue.todoIds
@@ -136,7 +136,7 @@ function sessionBadge(todo) {
   return `<span class="sess ${escapeHtml(todo.sessionState)}"><span class="s-dot"></span>${escapeHtml(label)}</span>`
 }
 
-// herdr / 自分 の印(表示だけ。切り替えは TODO 側 —— lib/weekQueue.js の queueModeLabel)。
+// rex / 自分 の印(表示だけ。切り替えは TODO 側 —— lib/weekQueue.js の queueModeLabel)。
 function modeBadge(todo) {
   const mode = queueModeLabel(todo)
   if (!mode) return ''
@@ -152,14 +152,14 @@ function readinessBadge(todo) {
 }
 
 // 手動投入: 自動投入が空けておくバッファぶんも使える(上限は WIP可能数)。
-// herdr が無い環境や WIP 上限では押せない(理由をホバーで)。
+// Rex が無い環境や WIP 上限では押せない(理由をホバーで)。
 function dispatchButton(todo) {
   if (todo.status === 'done' || dispatchReadiness(todo) !== null) return ''
   const { capabilities, settings, todos } = getState()
   const reason = dispatchDisabledReason(capabilities) ?? wipBlockedReason(settings, todos)
   return reason
     ? `<button type="button" class="btn btn-accent queue-dispatch" data-action="queue-dispatch" data-id="${todo.id}" disabled title="${escapeHtml(reason)}">▶ 投入</button>`
-    : `<button type="button" class="btn btn-accent queue-dispatch" data-action="queue-dispatch" data-id="${todo.id}" title="herdr に投入します(プロンプト・作業ディレクトリ・モデルを確認してから)">▶ 投入</button>`
+    : `<button type="button" class="btn btn-accent queue-dispatch" data-action="queue-dispatch" data-id="${todo.id}" title="Rex に投入します(プロンプト・作業ディレクトリ・モデルを確認してから)">▶ 投入</button>`
 }
 
 function rowHtml(todo, index, count) {

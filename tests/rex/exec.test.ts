@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { ExecTimeoutError, spawnExec } from '../../src/herdr/exec'
+import { ExecTimeoutError, spawnExec } from '../../src/rex/exec'
 
 // spawnExec is the real Bun.spawn-backed implementation. It is only ever
-// exercised here with harmless commands (echo/false/sleep) — never herdr or
+// exercised here with harmless commands (echo/false/sleep) — never rex or
 // claude.
 describe('spawnExec', () => {
   test('captures stdout and a zero exit code', async () => {

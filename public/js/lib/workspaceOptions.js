@@ -1,5 +1,5 @@
 // Pure shaping of registered workspaces into <datalist> option data. The
-// path is the value herdr actually receives (dispatch/save writes this
+// path is the value rex actually receives (dispatch/save writes this
 // exact string to workspacePath) — the name is carried alongside purely
 // for display, so callers can show "name (path)" or similar. Sorted by
 // name so suggestion order matches the management modal's own listing.

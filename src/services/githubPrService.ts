@@ -1,4 +1,4 @@
-import type { ExecFn } from '../herdr/exec'
+import type { ExecFn } from '../rex/exec'
 import { logger } from '../logger'
 import type { PullRequestState } from '../types'
 
@@ -6,7 +6,7 @@ import type { PullRequestState } from '../types'
 // REST API directly: gh already holds the user's credentials, so private
 // repositories work with no token to configure, store, or rotate here.
 //
-// Every invocation goes through the same ExecFn seam herdr and claude use,
+// Every invocation goes through the same ExecFn seam rex and claude use,
 // so tests inject a fake instead of spawning a real process.
 
 const FETCH_TIMEOUT_MS = 10_000

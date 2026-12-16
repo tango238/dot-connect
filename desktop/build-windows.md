@@ -108,19 +108,19 @@ Microsoft Defender SmartScreen の「WindowsによってPCが保護されまし�
 
 macOS版と同じく、初回起動時のみ既存DBのインポートダイアログが出る。
 
-## herdr連携はWindowsでは自動的に無効になる
+## Rex連携はWindowsでは自動的に無効になる
 
-herdr は現状 macOS 版しか無いため、Windows では以下が使えない:
+投入は Mac の Rex.app を操作するため、Windows では以下が使えない:
 
-- TODOのherdr投入(dispatch)
-- herdrセッションへのフォーカス(open-session)
+- TODOのRex投入(dispatch)
+- Rexセッションへのフォーカス(open-session)
 
 これは手動設定ではなく自動判定で、`GET /api/capabilities` が
 `dispatch: false` / `sessionFocus: false` を返し、フロントエンド側が該当の
 操作をグレーアウトして理由を表示する(`src/services/capabilitiesService.ts`)。
-`which herdr` を叩く前に `platform !== 'darwin'` で打ち切っているので、
+`which rex` を叩く前に `platform !== 'darwin'` で打ち切っているので、
 Windowsに存在しないコマンドを探しにいくことはない。
 
-TODO・マイルストーン・ラベル・PR紐付けといったherdrに依存しない機能は
+TODO・マイルストーン・ラベル・PR紐付けといったRexに依存しない機能は
 すべて通常どおり動く。MCPサーバーの登録ボタンも `mcpBinPath` は
 プラットフォームに関係なく返るため、Windowsでも表示される。

@@ -4,7 +4,7 @@ import { newTodoMenuItems, skillSessionDisabledReason } from '../../public/js/li
 const ready = { capabilities: { dispatch: true, sessionFocus: true, mcpBinPath: null }, settings: { skill: { state: 'installed' } } }
 
 describe('skillSessionDisabledReason', () => {
-  test('usable when herdr works and the skill is installed (or outdated)', () => {
+  test('usable when rex works and the skill is installed (or outdated)', () => {
     expect(skillSessionDisabledReason(ready)).toBeNull()
     expect(skillSessionDisabledReason({ ...ready, settings: { skill: { state: 'outdated' } } })).toBeNull()
   })
@@ -12,9 +12,9 @@ describe('skillSessionDisabledReason', () => {
     expect(skillSessionDisabledReason({ capabilities: null, settings: null })).toBeNull()
     expect(skillSessionDisabledReason({ capabilities: undefined, settings: { } })).toBeNull()
   })
-  test('herdr unavailable wins over the skill state', () => {
+  test('rex unavailable wins over the skill state', () => {
     const reason = skillSessionDisabledReason({ capabilities: { dispatch: false }, settings: { skill: { state: 'not_installed' } } })
-    expect(reason).toContain('herdr')
+    expect(reason).toContain('Rex')
   })
   test('skill not installed names the settings dialog', () => {
     const reason = skillSessionDisabledReason({ ...ready, settings: { skill: { state: 'not_installed' } } })
@@ -32,14 +32,14 @@ describe('newTodoMenuItems', () => {
     expect(items.every((i) => i.disabled === false)).toBe(true)
     expect(items[2].title).toBeUndefined()
   })
-  test('greys out the herdr-backed options, with the reason as their title', () => {
+  test('greys out the rex-backed options, with the reason as their title', () => {
     const items = newTodoMenuItems({ capabilities: { dispatch: false }, settings: null })
     expect(items[0].disabled).toBe(false)
-    // The issue import does not need herdr — only gh, which the server checks.
+    // The issue import does not need rex — only gh, which the server checks.
     expect(items[1].disabled).toBe(false)
     expect(items[2].disabled).toBe(true)
-    expect(items[2].title).toContain('herdr')
+    expect(items[2].title).toContain('Rex')
     expect(items[3].disabled).toBe(true)
-    expect(items[3].title).toContain('herdr')
+    expect(items[3].title).toContain('Rex')
   })
 })

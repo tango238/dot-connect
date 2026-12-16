@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import * as todoRepo from '../../src/db/todoRepo'
-import { createFakeHerdrClient, createTestApp, readJson } from './testApp'
-import { HerdrCommandError } from '../../src/herdr/herdrClient'
+import { createFakeRexClient, createTestApp, readJson } from './testApp'
+import { RexCommandError } from '../../src/rex/rexClient'
 
-// POST/DELETE /api/todos/:id/session: herdr セッション側からの紐づけ。
+// POST/DELETE /api/todos/:id/session: Rex セッション側からの紐づけ。
 // 判定の細部は tests/services/sessionService.test.ts にあり、ここは HTTP の
 // 形(ステータス・バリデーション・エラーの通し方)だけを見る。
 
@@ -52,7 +52,7 @@ describe('POST /api/todos/:id/session', () => {
     expect((await app.request(`/api/todos/${todo.id}/session`, json({ paneId: '  ' }))).status).toBe(400)
   })
 
-  test('404 for an unknown todo and for a pane herdr does not list', async () => {
+  test('404 for an unknown todo and for a pane rex does not list', async () => {
     const { app, deps } = createTestApp()
     const todo = todoRepo.create(deps.db, { title: 'x' })
     expect((await app.request('/api/todos/999/session', json({ paneId: 'w1:p1' }))).status).toBe(404)
@@ -73,11 +73,11 @@ describe('POST /api/todos/:id/session', () => {
     expect(body.todoId).toBe(owner.id)
   })
 
-  test('502 when herdr cannot be reached', async () => {
-    const herdr = createFakeHerdrClient()
-    const { app, deps } = createTestApp({ herdr })
+  test('502 when rex cannot be reached', async () => {
+    const rex = createFakeRexClient()
+    const { app, deps } = createTestApp({ rex })
     const todo = todoRepo.create(deps.db, { title: 'x' })
-    herdr.snapshotError = new HerdrCommandError('socket gone')
+    rex.snapshotError = new RexCommandError('socket gone')
 
     const res = await app.request(`/api/todos/${todo.id}/session`, json({ paneId: 'w1:p1' }))
     expect(res.status).toBe(502)
@@ -93,9 +93,9 @@ describe('POST /api/todos/:id/session', () => {
 })
 
 describe('DELETE /api/todos/:id/session', () => {
-  test('clears the linkage without closing the herdr workspace', async () => {
-    const herdr = createFakeHerdrClient()
-    const { app, deps } = createTestApp({ herdr })
+  test('clears the linkage without closing the rex workspace', async () => {
+    const rex = createFakeRexClient()
+    const { app, deps } = createTestApp({ rex })
     const todo = todoRepo.create(deps.db, { title: 'x' })
     todoRepo.markDispatched(deps.db, todo.id, { herdrWorkspaceId: 'w1', herdrTabId: 'w1:t1', herdrPaneId: 'w1:p1' })
 
@@ -105,7 +105,7 @@ describe('DELETE /api/todos/:id/session', () => {
     expect(res.status).toBe(200)
     expect(body.data.herdrPaneId).toBeNull()
     expect(body.data.sessionState).toBeNull()
-    expect(herdr.closeWorkspaceCalls).toEqual([])
+    expect(rex.closeWorkspaceCalls).toEqual([])
   })
 
   test('404 for an unknown todo', async () => {

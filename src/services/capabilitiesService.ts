@@ -1,4 +1,4 @@
-import type { ExecFn } from '../herdr/exec'
+import type { ExecFn } from '../rex/exec'
 
 export interface Capabilities {
   readonly dispatch: boolean
@@ -8,14 +8,13 @@ export interface Capabilities {
 
 export interface DetectCapabilitiesOptions {
   readonly platform: string
-  readonly herdrBin: string
+  readonly rexBin: string
   readonly claudeBin: string
   readonly mcpBinPath: string | null
 }
 
-// herdr (and thus dispatch/session focus) only ships a macOS build today, so
-// non-darwin platforms skip the `which` probes entirely rather than reporting
-// a false negative from a command that doesn't exist on that OS at all.
+// Dispatch and session focus drive Rex.app on this Mac, so non-darwin
+// platforms skip the `which` probes entirely.
 async function which(exec: ExecFn, bin: string): Promise<boolean> {
   try {
     const result = await exec(['which', bin], { timeoutMs: 3000 })
@@ -25,7 +24,7 @@ async function which(exec: ExecFn, bin: string): Promise<boolean> {
   }
 }
 
-// Session focus only needs herdr (to find/focus the pane); dispatch also
+// Session focus only needs rex (to find/focus the pane); dispatch also
 // needs claude itself, since it types a prompt into a `claude` invocation.
 export async function detectCapabilities(
   exec: ExecFn,
@@ -35,8 +34,8 @@ export async function detectCapabilities(
     return { dispatch: false, sessionFocus: false, mcpBinPath: opts.mcpBinPath }
   }
 
-  const herdrFound = await which(exec, opts.herdrBin)
-  const sessionFocus = herdrFound
+  const rexFound = await which(exec, opts.rexBin)
+  const sessionFocus = rexFound
   const dispatch = sessionFocus && (await which(exec, opts.claudeBin))
 
   return { dispatch, sessionFocus, mcpBinPath: opts.mcpBinPath }

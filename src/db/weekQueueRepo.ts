@@ -16,7 +16,7 @@ interface QueueRow {
 
 export interface QueueEntry {
   readonly todoId: number
-  // herdr に投入する対象か(自動投入の候補・手動の「投入」)。false は自分で
+  // Rex に投入する対象か(自動投入の候補・手動の「投入」)。false は自分で
   // やるタスクで、一覧には並ぶが投入しない。
   readonly dispatch: boolean
 }
@@ -39,8 +39,8 @@ export function setDispatch(db: Database, weekStart: string, todoId: number, dis
 }
 
 /**
- * その TODO が入っている週の行をすべて同じ印(herdr か自分か)にそろえる。
- * herdr か自分かは TODO 側で決まる(weekQueueService.ts の queueDispatchFor)
+ * その TODO が入っている週の行をすべて同じ印(Rex か自分か)にそろえる。
+ * Rex か自分かは TODO 側で決まる(weekQueueService.ts の queueDispatchFor)
  * ので、TODO の指定・作業ディレクトリ・Grilled が変わったときに呼ぶ。
  * @returns 変えた行数
  */
@@ -54,7 +54,7 @@ export function has(db: Database, weekStart: string, todoId: number): boolean {
   return row !== null
 }
 
-/** 末尾に足す。既にあれば何もしない(false)。dispatch は herdr に投入する対象か。 */
+/** 末尾に足す。既にあれば何もしない(false)。dispatch は Rex に投入する対象か。 */
 export function add(db: Database, weekStart: string, todoId: number, dispatch = true): boolean {
   if (has(db, weekStart, todoId)) return false
   const { next } = db

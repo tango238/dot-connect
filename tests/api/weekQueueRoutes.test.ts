@@ -54,7 +54,7 @@ describe('weekQueueService', () => {
     expect(reorderQueue(db, WEEK, [dated.id]).todos.map((t) => t.title)).toEqual(['dated', 'undated'])
   })
 
-  test('queueDispatchFor: explicit mode wins, otherwise a workspace or Grilled means herdr', () => {
+  test('queueDispatchFor: explicit mode wins, otherwise a workspace or Grilled means rex', () => {
     const t = (over: Partial<{ dispatchMode: 'herdr' | 'self' | null; workspacePath: string | null; grilledAt: string | null }>) => ({
       dispatchMode: null, workspacePath: null, grilledAt: null, ...over,
     })
@@ -74,7 +74,7 @@ describe('weekQueueService', () => {
     addToQueue(db, '2026-07-27', plain.id)
     expect(listQueue(db, WEEK).todos.map((t) => [t.title, t.dispatch])).toEqual([['ws', true], ['plain', false]])
 
-    // 自分でやる → 作業ディレクトリを付けたら両方の週で herdr に
+    // 自分でやる → 作業ディレクトリを付けたら両方の週で Rex に
     const updated = todoRepo.update(db, plain.id, { workspacePath: '/p' })!
     expect(syncQueueDispatch(db, updated)).toBe(2)
     expect(listQueue(db, WEEK).todos.find((t) => t.id === plain.id)!.dispatch).toBe(true)

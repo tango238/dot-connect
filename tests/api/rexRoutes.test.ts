@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as todoRepo from '../../src/db/todoRepo'
 import { installSkill } from '../../src/services/skillInstallService'
-import { createTestApp, readJson, type FakeHerdrClient } from './testApp'
+import { createTestApp, readJson, type FakeRexClient } from './testApp'
 
 describe('POST /api/herdr/sync', () => {
   test('returns the number of todos whose session_state was updated', async () => {
@@ -15,7 +15,7 @@ describe('POST /api/herdr/sync', () => {
       herdrTabId: 'w1:t1',
       herdrPaneId: 'w1:p1',
     })
-    ;(deps.herdr as FakeHerdrClient).nextSnapshot = {
+    ;(deps.rex as FakeRexClient).nextSnapshot = {
       panes: [{ paneId: 'w1:p1', tabId: 'w1:t1', workspaceId: 'w1', agentStatus: 'blocked' }],
     }
 
@@ -26,9 +26,9 @@ describe('POST /api/herdr/sync', () => {
     expect(todoRepo.getById(deps.db, todo.id)?.sessionState).toBe('blocked')
   })
 
-  test('degrades to updatedCount 0 / connected false when herdr is unreachable', async () => {
+  test('degrades to updatedCount 0 / connected false when rex is unreachable', async () => {
     const { app, deps } = createTestApp()
-    ;(deps.herdr as FakeHerdrClient).snapshotError = new Error('no server')
+    ;(deps.rex as FakeRexClient).snapshotError = new Error('no server')
 
     const res = await app.request('/api/herdr/sync', { method: 'POST' })
     const body = await readJson(res)
@@ -59,12 +59,12 @@ describe('POST /api/herdr/skill-session', () => {
 
     expect(res.status).toBe(200)
     expect(body.data).toEqual({ workspaceId: 'w1', tabId: 'w1:t1', paneId: 'w1:p1' })
-    const herdr = deps.herdr as FakeHerdrClient
-    expect(herdr.createWorkspaceCalls[0]).toMatchObject({ cwd: deps.notesDir })
-    expect(herdr.runInPaneCalls).toEqual([{ paneId: 'w1:p1', command: 'claude' }])
-    expect(herdr.sendTextCalls).toEqual([{ paneId: 'w1:p1', text: '/dot-connect ' }])
-    expect(herdr.submitPromptCalls).toHaveLength(0)
-    expect(herdr.focusTabCalls).toEqual(['w1:t1'])
+    const rex = deps.rex as FakeRexClient
+    expect(rex.createWorkspaceCalls[0]).toMatchObject({ cwd: deps.notesDir })
+    expect(rex.runInPaneCalls).toEqual([{ paneId: 'w1:p1', command: 'claude' }])
+    expect(rex.sendTextCalls).toEqual([{ paneId: 'w1:p1', text: '/dot-connect ' }])
+    expect(rex.submitPromptCalls).toHaveLength(0)
+    expect(rex.focusTabCalls).toEqual(['w1:t1'])
   })
 
   test('returns 409 skill_not_installed when the skill is missing', async () => {
@@ -73,7 +73,7 @@ describe('POST /api/herdr/skill-session', () => {
     const body = await readJson(res)
     expect(res.status).toBe(409)
     expect(body.code).toBe('skill_not_installed')
-    expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toHaveLength(0)
+    expect((deps.rex as FakeRexClient).createWorkspaceCalls).toHaveLength(0)
   })
 
   test('returns 400 outside macOS', async () => {
@@ -113,11 +113,11 @@ describe('POST /api/herdr/adhoc-session', () => {
     const cwd = body.data.cwd as string
     expect(cwd.startsWith(join(tmp, 'dot-connect-adhoc-'))).toBe(true)
     expect(existsSync(join(cwd, '.dot-connect-adhoc'))).toBe(true)
-    const herdr = deps.herdr as FakeHerdrClient
-    expect(herdr.createWorkspaceCalls[0]).toMatchObject({ cwd })
-    expect(herdr.runInPaneCalls).toEqual([{ paneId: 'w1:p1', command: 'claude' }])
-    expect(herdr.sendTextCalls).toHaveLength(0)
-    expect(herdr.focusTabCalls).toEqual(['w1:t1'])
+    const rex = deps.rex as FakeRexClient
+    expect(rex.createWorkspaceCalls[0]).toMatchObject({ cwd })
+    expect(rex.runInPaneCalls).toEqual([{ paneId: 'w1:p1', command: 'claude' }])
+    expect(rex.sendTextCalls).toHaveLength(0)
+    expect(rex.focusTabCalls).toEqual(['w1:t1'])
   })
 
   test('returns 409 skill_not_installed when the skill is missing', async () => {
@@ -125,7 +125,7 @@ describe('POST /api/herdr/adhoc-session', () => {
     const res = await app.request('/api/herdr/adhoc-session', { method: 'POST' })
     expect(res.status).toBe(409)
     expect((await readJson(res)).code).toBe('skill_not_installed')
-    expect((deps.herdr as FakeHerdrClient).createWorkspaceCalls).toHaveLength(0)
+    expect((deps.rex as FakeRexClient).createWorkspaceCalls).toHaveLength(0)
   })
 
   test('returns 400 outside macOS', async () => {
@@ -136,9 +136,9 @@ describe('POST /api/herdr/adhoc-session', () => {
 })
 
 describe('GET /api/herdr/status', () => {
-  test('reports connected with the total pane count when herdr responds', async () => {
+  test('reports connected with the total pane count when rex responds', async () => {
     const { app, deps } = createTestApp()
-    ;(deps.herdr as FakeHerdrClient).nextSnapshot = {
+    ;(deps.rex as FakeRexClient).nextSnapshot = {
       panes: [
         { paneId: 'w1:p1', tabId: 'w1:t1', workspaceId: 'w1', agentStatus: 'working' },
         { paneId: 'w2:p1', tabId: 'w2:t1', workspaceId: 'w2', agentStatus: 'idle' },
@@ -149,9 +149,9 @@ describe('GET /api/herdr/status', () => {
     expect(body.data).toEqual({ connected: true, totalPanes: 2 })
   })
 
-  test('reports disconnected when herdr snapshot throws', async () => {
+  test('reports disconnected when rex snapshot throws', async () => {
     const { app, deps } = createTestApp()
-    ;(deps.herdr as FakeHerdrClient).snapshotError = new Error('no server')
+    ;(deps.rex as FakeRexClient).snapshotError = new Error('no server')
     const res = await app.request('/api/herdr/status')
     const body = await readJson(res)
     expect(res.status).toBe(200)

@@ -1,11 +1,11 @@
 import type { Database } from 'bun:sqlite'
 import * as todoRepo from '../db/todoRepo'
-import type { HerdrAgentStatus, HerdrClient } from '../herdr/herdrClient'
+import type { RexAgentStatus, RexClient } from '../rex/rexClient'
 import { logger } from '../logger'
 import type { Todo } from '../types'
 import { cleanupGrill } from './grillService'
 
-// TODOを完了にして、その仕事のために開いた herdr のワークスペースを畳む。
+// TODOを完了にして、その仕事のために開いた Rex のワークスペースを畳む。
 //
 // 完了は「もう触らない」という宣言なので、終わった仕事のワークスペースが
 // 一覧に残り続けるのは邪魔なだけ——だが、閉じるとペインもスクロールバックも
@@ -13,7 +13,7 @@ import { cleanupGrill } from './grillService'
 // 「終わっていると確認できたときだけ閉じる」であって「動いていなさそうなら
 // 閉じる」ではない。
 
-// 閉じてよいペインの状態。allow-list にしているのは、herdr に新しい状態が
+// 閉じてよいペインの状態。allow-list にしているのは、Rex に新しい状態が
 // 増えたときに既定で「閉じる」側へ倒れないため。
 //
 // 'working' を除くのは自明として、'blocked' も閉じない: これは許可ダイアログ
@@ -21,7 +21,7 @@ import { cleanupGrill } from './grillService'
 // isDeliveryConfirmed 参照)、終わった合図ではない。閉じれば作業もダイアログ
 // も消える。'unknown'(ペイン内でclaudeが動いていない)も除く——中で何が動いて
 // いるか確認できていないため。
-const CLOSABLE_STATUSES: readonly HerdrAgentStatus[] = ['idle', 'done']
+const CLOSABLE_STATUSES: readonly RexAgentStatus[] = ['idle', 'done']
 
 // 後片付けの対象になりうるペインを返す。null なら何もしない。判定と値の
 // 取り出しを1つにしているのは、呼び出し側で非nullアサーションを書かずに
@@ -43,17 +43,17 @@ function sessionToClose(before: Todo): { workspaceId: string; paneId: string } |
 // 保存された session_state は statusSync が最後に回ったときのスナップショット
 // でしかない。それを回すのはブラウザのポーリングだけなので、画面を閉じている
 // 間やMCP経由の完了では、何時間も前の観測値であり得る。ペインを畳む直前に
-// herdr へ聞き直し、確認できなければ閉じない。
+// Rex へ聞き直し、確認できなければ閉じない。
 async function liveStatusOf(
-  herdr: HerdrClient,
+  rex: RexClient,
   paneId: string,
   todoId: number
-): Promise<HerdrAgentStatus | undefined> {
+): Promise<RexAgentStatus | undefined> {
   try {
-    const snapshot = await herdr.snapshot()
+    const snapshot = await rex.snapshot()
     return snapshot.panes.find((pane) => pane.paneId === paneId)?.agentStatus
   } catch (err) {
-    logger.warn('Could not check the herdr pane of a completed todo; leaving it open', {
+    logger.warn('Could not check the rex pane of a completed todo; leaving it open', {
       todoId,
       paneId,
       message: err instanceof Error ? err.message : String(err),
@@ -67,7 +67,7 @@ async function liveStatusOf(
  */
 export async function completeTodo(
   db: Database,
-  herdr: HerdrClient,
+  rex: RexClient,
   todoId: number
 ): Promise<Todo | null> {
   // 完了「前」の状態を控える: todoRepo.complete は session_state が非NULLなら
@@ -95,15 +95,15 @@ export async function completeTodo(
   }
 
   const { workspaceId, paneId } = session
-  const live = await liveStatusOf(herdr, paneId, todoId)
+  const live = await liveStatusOf(rex, paneId, todoId)
   if (live === undefined || !CLOSABLE_STATUSES.includes(live)) {
     return afterCleanup
   }
 
   try {
-    await herdr.closeWorkspace(workspaceId)
+    await rex.closeWorkspace(workspaceId)
   } catch (err) {
-    // herdr が落ちている、あるいは既に手で閉じられている。完了そのものを
+    // Rex が落ちている、あるいは既に手で閉じられている。完了そのものを
     // 失敗させるのは筋が悪いので、紐付けは残したまま完了を返す。
     //
     // ここを statusSync が拾ってくれるとは限らない: フロントのポーリングは
@@ -111,7 +111,7 @@ export async function completeTodo(
     // ので、完了済みのこのTODOの古い紐付けは reopen するまで残りうる。害は
     // reopen 後に「セッションを開く」が閉じたペインを指すことで、そのときは
     // statusSync が次の周回で片付ける。
-    logger.warn('Failed to close the herdr workspace of a completed todo', {
+    logger.warn('Failed to close the rex workspace of a completed todo', {
       todoId,
       workspaceId,
       message: err instanceof Error ? err.message : String(err),

@@ -74,7 +74,7 @@ function cardsSection(stats) {
   return `<div class="rep-cards">
     ${statCard(stats.completedCount, '完了したTODO', deltaHtml(stats.completedCount, stats.previous.completedCount))}
     ${statCard(stats.createdCount, '登録したTODO', deltaHtml(stats.createdCount, stats.previous.createdCount))}
-    ${statCard(`${stats.dispatchCount}<small> 回</small>`, 'herdrセッション投入', deltaHtml(stats.dispatchCount, stats.previous.dispatchCount))}
+    ${statCard(`${stats.dispatchCount}<small> 回</small>`, 'Rexセッション投入', deltaHtml(stats.dispatchCount, stats.previous.dispatchCount))}
     ${statCard(
       onTimePct === null ? '–' : `${onTimePct}<small> %</small>`,
       '期日内に完了',

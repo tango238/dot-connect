@@ -1,9 +1,9 @@
-// Pure predicate for whether the polling loop should sync with herdr —
+// Pure predicate for whether the polling loop should sync with rex —
 // shared by main.js's pollTick and its tests.
 
 /**
- * A todo still needs polling as long as it's linked to a herdr pane and not
- * yet done — regardless of its current sessionState. herdr is the only
+ * A todo still needs polling as long as it's linked to a rex pane and not
+ * yet done — regardless of its current sessionState. rex is the only
  * source of truth for pane state transitions (e.g. blocked -> working), so
  * gating on sessionState === 'working' alone self-locks: once every pane
  * settles to 'blocked' or 'idle', nothing ever polls again to discover a

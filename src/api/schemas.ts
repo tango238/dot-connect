@@ -33,7 +33,7 @@ function dateOrderIssue(): { message: string; path: string[] } {
 const todoDescription = z.string().trim().max(4000)
 // Unbounded titles are a real hazard here, not just a UX nicety: a custom
 // dispatch prompt can reference {{title}} many times, so an unbounded title
-// is amplified into an enormous herdr `pane run` argv (see buildTaskPrompt's
+// is amplified into an enormous rex `pane run` argv (see buildTaskPrompt's
 // own output-length guard in dispatchService.ts).
 const TITLE_MAX_LENGTH = 200
 
@@ -44,9 +44,9 @@ const priorityLevel = z.number().int().min(1).max(5)
 // TODO's own workspacePath is bounded/shaped the same way as a registered
 // workspace's path (previously only the latter had any limit at all — that
 // asymmetry meant a TODO could carry an unbounded or relative workspacePath
-// straight through to herdr's `workspace create --cwd <path>`, which is not
+// straight through to `rex new --cwd <path>`, which is not
 // a shell-injection risk (argv array, no shell involved) but does let a
-// oversized value through and lets herdr fail loudly and confusingly (502)
+// oversized value through and lets rex fail loudly and confusingly (502)
 // on a relative path instead of failing fast here with a clear message.
 const WORKSPACE_PATH_MAX_LENGTH = 500
 const ABSOLUTE_PATH_MESSAGE = '絶対パスを指定してください'
@@ -55,7 +55,7 @@ function isAbsolutePath(value: string): boolean {
   return value.startsWith('/')
 }
 
-// 追加の作業ディレクトリは herdr が生きたシェルに打ち込むコマンド行に入る
+// 追加の作業ディレクトリは Rex が生きたシェルに打ち込むコマンド行に入る
 // (dispatchService.ts の buildAgentCommand)。改行などの制御文字はクォートの
 // 外で効いてしまうので受け付けない。作業ディレクトリ本体も同じ規則にそろえる。
 const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f]/
@@ -237,7 +237,7 @@ export const updateTodoSchema = withScheduleCheck(
     workspacePath: nullableWorkspacePath,
     additionalWorkspacePaths,
     model: nullableModel,
-    // herdr / 自分 の明示指定。null で「自動」に戻す。
+    // rex / 自分 の明示指定。null で「自動」に戻す。
     dispatchMode: z.enum(['herdr', 'self']).nullable().optional(),
   })
 )
@@ -307,7 +307,7 @@ export const generateGoalSchema = z.object({ weekStart: dateString })
 export const queueAddSchema = z.object({
   weekStart: dateString,
   todoId: z.number().int().positive(),
-  // herdr に投入する対象か。省略時は Grilled 済みなら true、そうでなければ false。
+  // Rex に投入する対象か。省略時は Grilled 済みなら true、そうでなければ false。
   dispatch: z.boolean().optional(),
 })
 export const queueDispatchSchema = z.object({ weekStart: dateString, dispatch: z.boolean() })
@@ -323,15 +323,15 @@ export const tidyGoalSchema = z.object({
   weekStart: dateString.optional(),
 })
 
-// herdr の workspace/tab/pane ID。形式は herdr 側の都合で決まるので
+// Rex の workspace/tab/pane ID。形式は Rex 側の都合で決まるので
 // 中身は見ず、空と極端な長さだけ弾く。paneId だけが必須: tab/workspace は
-// herdr のスナップショットから引けるので、指定されたときは照合に使うだけ。
-const herdrId = z.string().trim().min(1).max(200)
+// Rex のスナップショットから引けるので、指定されたときは照合に使うだけ。
+const rexId = z.string().trim().min(1).max(200)
 
 export const attachSessionSchema = z.object({
-  paneId: herdrId,
-  tabId: herdrId.optional(),
-  workspaceId: herdrId.optional(),
+  paneId: rexId,
+  tabId: rexId.optional(),
+  workspaceId: rexId.optional(),
 })
 
 export const idParamSchema = z.object({
@@ -383,7 +383,7 @@ export const dispatchRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(4000).optional(),
   // Overrides (and persists onto the todo) the workspace path for this
   // dispatch. F6: bounded/absolute the same as nullableWorkspacePath above —
-  // herdr itself would otherwise fail loudly (502) on an oversized or
+  // rex itself would otherwise fail loudly (502) on an oversized or
   // relative path, when failing fast here with a clear message is cheaper.
   workspacePath: z
     .string()

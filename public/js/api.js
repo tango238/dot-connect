@@ -85,11 +85,11 @@ export const api = {
   deleteTodoComment: (id, commentId) =>
     request('DELETE', `/api/todos/${id}/comments/${commentId}`),
   // `input` is `{ prompt?, workspacePath? }`. `workspacePath`, if given,
-  // overrides (and persists onto the todo as the new default) where herdr
+  // overrides (and persists onto the todo as the new default) where rex
   // runs this dispatch; omitted, it falls back to the todo's saved value.
   dispatchTodo: (id, input) => request('POST', `/api/todos/${id}/dispatch`, input),
   openTodoSession: (id) => request('POST', `/api/todos/${id}/open-session`),
-  // 「プロンプトから複数登録」: /dot-connect を打ち込んだ Claude Code の herdr
+  // 「プロンプトから複数登録」: /dot-connect を打ち込んだ Claude Code の rex
   // セッションを開く。返るのは { workspaceId, tabId, paneId }。409 の
   // `code: 'skill_not_installed'` はスキル未インストール。
   startSkillSession: () => request('POST', '/api/herdr/skill-session'),
@@ -117,7 +117,7 @@ export const api = {
 
   listModels: () => request('GET', '/api/models'),
 
-  // What this environment can actually do (herdr/claude present, MCP binary
+  // What this environment can actually do (rex/claude present, MCP binary
   // path) — see lib/capabilities.js for how the UI reads it.
   getCapabilities: () => request('GET', '/api/capabilities'),
 
@@ -163,7 +163,7 @@ export const api = {
   removeFromWeekQueue: (weekStart, todoId) =>
     request('DELETE', `/api/reports/weekly/queue/${todoId}?weekStart=${encodeURIComponent(weekStart)}`),
   reorderWeekQueue: (weekStart, todoIds) => request('PUT', '/api/reports/weekly/queue/order', { weekStart, todoIds }),
-  // 行の「herdr に投入する/しない」。
+  // 行の「Rex に投入する/しない」。
   // Live numbers for the week (no claude call, safe to re-fetch freely).
   getReportStats: (weekStart) =>
     request('GET', `/api/reports/weekly/stats${weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : ''}`),
@@ -172,10 +172,10 @@ export const api = {
   generateReport: (weekStart) =>
     request('POST', '/api/reports/weekly/generate', weekStart ? { weekStart } : {}),
 
-  herdrCompatibility: () => request('GET', '/api/herdr/compatibility'),
-  checkHerdrCompatibility: () => request('POST', '/api/herdr/compatibility/check'),
-  herdrSync: () => request('POST', '/api/herdr/sync'),
-  herdrStatus: () => request('GET', '/api/herdr/status'),
+  rexCompatibility: () => request('GET', '/api/herdr/compatibility'),
+  checkRexCompatibility: () => request('POST', '/api/herdr/compatibility/check'),
+  rexSync: () => request('POST', '/api/herdr/sync'),
+  rexStatus: () => request('GET', '/api/herdr/status'),
 
   listPromptHistory: () => request('GET', '/api/prompts/history'),
   clearPromptHistory: () => request('DELETE', '/api/prompts/history'),

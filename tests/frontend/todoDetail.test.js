@@ -121,8 +121,8 @@ describe('detailRows', () => {
       '優先度・日程',
       '優先度・日程',
       '優先度・日程',
-      'herdr 投入',
-      'herdr 投入',
+      'Rex 投入',
+      'Rex 投入',
       '履歴',
       '履歴',
       '履歴',
@@ -183,7 +183,7 @@ describe('detailRows', () => {
   test('model is flagged mono and dropped when the todo uses the default', () => {
     const rows = detailRows(todo({ model: 'claude-opus-5' }), 'UTC')
     expect(rows.find((r) => r.label === 'モデル')).toEqual({
-      group: 'herdr 投入',
+      group: 'Rex 投入',
       label: 'モデル',
       value: 'claude-opus-5',
       mono: true,
@@ -192,7 +192,7 @@ describe('detailRows', () => {
     expect(labels(detailRows(todo({ model: undefined }), 'UTC'))).not.toContain('モデル')
   })
 
-  test('session appends the pane id when herdr has one', () => {
+  test('session appends the pane id when rex has one', () => {
     const rows = detailRows(todo({ sessionState: 'working', herdrPaneId: 'w1:p1' }), 'UTC')
     expect(valueOf(rows, 'セッション')).toBe('実行中 (w1:p1)')
   })
@@ -214,7 +214,7 @@ describe('detailRows', () => {
   test('workspacePath is flagged mono and dropped when blank', () => {
     const rows = detailRows(todo({ workspacePath: '/tmp/proj' }), 'UTC')
     expect(rows.find((r) => r.label === '作業ディレクトリ')).toEqual({
-      group: 'herdr 投入',
+      group: 'Rex 投入',
       label: '作業ディレクトリ',
       value: '/tmp/proj',
       mono: true,
@@ -226,7 +226,7 @@ describe('detailRows', () => {
   test('additional workspace paths show as one mono row, one per line, and no row when empty', () => {
     const rows = detailRows(todo({ workspacePath: '/p', additionalWorkspacePaths: ['/a', '/b'] }), 'UTC')
     expect(rows.find((r) => r.label === '追加の作業ディレクトリ')).toEqual({
-      group: 'herdr 投入',
+      group: 'Rex 投入',
       label: '追加の作業ディレクトリ',
       value: '/a\n/b',
       mono: true,

@@ -29,7 +29,7 @@ let state = {
   // 既定は「最近の更新」——一覧を開いて最初に見たいのは、いま動いている
   // 仕事だから。全件は「すべて」チップに退避している。
   filter: 'recent',
-  herdr: { connected: false, totalPanes: 0 },
+  rex: { connected: false, totalPanes: 0 },
   // The stored (AI-analysed) weekly report for the displayed week.
   report: null,
   reportStatus: 'idle', // 'idle' | 'loading' | 'ready' | 'empty' | 'error' | 'generating'
@@ -41,7 +41,7 @@ let state = {
   // recomputed by the server on every fetch — see report.js.
   reportStats: null,
   reportStatsStatus: 'idle', // 'idle' | 'loading' | 'ready' | 'error'
-  loaded: { todos: false, milestones: false, herdr: false, labels: false, workspaces: false, models: false },
+  loaded: { todos: false, milestones: false, rex: false, labels: false, workspaces: false, models: false },
 }
 
 const listeners = new Set()

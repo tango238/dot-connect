@@ -230,7 +230,7 @@ export interface UpdateTodoInput {
   // Same undefined/null convention as workspacePath: undefined leaves the
   // stored model untouched, null clears it back to "use claude's default".
   readonly model?: string | null
-  // herdr / 自分 の明示指定。undefined は据え置き、null は「自動」に戻す。
+  // rex / 自分 の明示指定。undefined は据え置き、null は「自動」に戻す。
   readonly dispatchMode?: DispatchMode
 }
 
@@ -362,10 +362,10 @@ export function markDispatched(db: Database, id: number, info: DispatchInfo): To
   return todo
 }
 
-// 既に動いている herdr のペインを TODO のセッションとして記録する(herdr
+// 既に動いている Rex のペインを TODO のセッションとして記録する(rex
 // セッション側から「このセッションをこの TODO に紐づけて」と頼まれたとき。
 // sessionService.attachSession 参照)。markDispatched と違って、ペインは
-// dot-connect が作ったものではないので状態は herdr の実測値をそのまま入れる。
+// dot-connect が作ったものではないので状態は Rex の実測値をそのまま入れる。
 // dispatched_at は「セッションが付いた時刻」として埋める —— statusSync の
 // 起動直後の猶予判定と、詳細ダイアログの「投入」行がこれを見るため。
 export function attachSession(db: Database, id: number, info: DispatchInfo, state: SessionState): Todo {
@@ -398,9 +398,9 @@ export function updateSessionState(db: Database, id: number, state: SessionState
   db.run(`UPDATE todos SET session_state = ?, updated_at = datetime('now') WHERE id = ?`, [state, id])
 }
 
-// Clears a todo's herdr session linkage entirely: used when a dispatch fails
+// Clears a todo's rex session linkage entirely: used when a dispatch fails
 // after the workspace was already recorded (roll back to "never dispatched"),
-// and when statusSync finds the recorded pane no longer exists in herdr at
+// and when statusSync finds the recorded pane no longer exists in rex at
 // all (the workspace was closed outside of dot-connect).
 // 完了時の後片付け: 閉じたペインへの参照だけを外す。
 //

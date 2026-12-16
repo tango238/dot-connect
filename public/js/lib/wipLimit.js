@@ -3,7 +3,7 @@
 // own (wipLimitService.ts); these only mirror it so the UI can say so first.
 
 /**
- * Counts todos occupying a WIP slot: linked to a herdr session and not done.
+ * Counts todos occupying a WIP slot: linked to a rex session and not done.
  * Same definition as the server's and as the sidebar's "管理中" count.
  *
  * @param {{ sessionState: string|null, status: 'open'|'done' }[]} todos

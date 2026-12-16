@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import { createFakeHerdrClient, createTestApp } from './testApp'
+import { createFakeRexClient, createTestApp } from './testApp'
 
-// In-memory DB and fake Herdr only; never talks to the installed application.
-test('API mutations notify an already-open UI without a Herdr session or reload', async () => {
+// In-memory DB and fake Rex only; never talks to the installed application.
+test('API mutations notify an already-open UI without a Rex session or reload', async () => {
   const { app } = createTestApp()
   const response = await app.request('/api/events')
   expect(response.headers.get('content-type')).toContain('text/event-stream')
@@ -41,9 +41,9 @@ test('change stream is local UI only and rejects cross-origin requests', async (
 })
 
 test('linked working session also notifies without closing its workspace', async () => {
-  const herdr = createFakeHerdrClient()
-  herdr.nextSnapshot = { panes: [{ paneId: 'w1:p1', tabId: 'w1:t1', workspaceId: 'w1', agentStatus: 'working' }] }
-  const { app, deps } = createTestApp({ herdr })
+  const rex = createFakeRexClient()
+  rex.nextSnapshot = { panes: [{ paneId: 'w1:p1', tabId: 'w1:t1', workspaceId: 'w1', agentStatus: 'working' }] }
+  const { app, deps } = createTestApp({ rex })
   const created = await app.request('/api/todos', { method: 'POST', headers: {
     origin: 'http://localhost:5757', 'content-type': 'application/json',
   }, body: JSON.stringify({ title: 'linked fixture' }) })
@@ -61,7 +61,7 @@ test('linked working session also notifies without closing its workspace', async
     expect((await result.json() as any).data.title).toBe('linked edited')
     expect((await app.request(`/api/todos/${id}/complete`, { method: 'POST' })).ok).toBe(true)
     expect(new TextDecoder().decode((await reader.read()).value)).toContain('event: change')
-    expect(herdr.closeWorkspaceCalls).toEqual([])
+    expect(rex.closeWorkspaceCalls).toEqual([])
   } finally { await reader.cancel() }
 })
 

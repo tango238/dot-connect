@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { ExecFn, ExecOptions } from '../../src/herdr/exec'
+import type { ExecFn, ExecOptions } from '../../src/rex/exec'
 import { createClaudeRunner } from '../../src/services/claudeRunner'
 
 const aggregate = {

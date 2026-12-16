@@ -329,7 +329,7 @@ describe('isAllowedForApiToken', () => {
     expect(isAllowedForApiToken('GET', '/api/reports/weekly/latest')).toBe(false)
   })
 
-  test('blocks herdr sync/status', () => {
+  test('blocks rex sync/status', () => {
     expect(isAllowedForApiToken('POST', '/api/herdr/sync')).toBe(false)
     expect(isAllowedForApiToken('GET', '/api/herdr/status')).toBe(false)
   })
@@ -345,11 +345,11 @@ describe('isAllowedForApiToken', () => {
   })
 })
 
-describe('isAllowedForApiToken (herdr session linking)', () => {
+describe('isAllowedForApiToken (rex session linking)', () => {
   // Linking records the id of an already-running pane; it launches nothing,
-  // so the MCP server (running inside a herdr pane) may use it. Everything
-  // else that touches herdr (dispatch/open-session/grill/sync) stays blocked.
-  test('allows linking and unlinking a todo’s herdr session', () => {
+  // so the MCP server (running inside a rex pane) may use it. Everything
+  // else that touches rex (dispatch/open-session/grill/sync) stays blocked.
+  test('allows linking and unlinking a todo’s rex session', () => {
     expect(isAllowedForApiToken('POST', '/api/todos/42/session')).toBe(true)
     expect(isAllowedForApiToken('DELETE', '/api/todos/42/session')).toBe(true)
   })

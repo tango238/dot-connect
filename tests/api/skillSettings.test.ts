@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ExecFn } from '../../src/herdr/exec'
+import type { ExecFn } from '../../src/rex/exec'
 import skillSource from '../../skills/dot-connect/SKILL.md' with { type: 'text' }
 import { createTestApp, readJson } from './testApp'
 

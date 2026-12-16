@@ -132,7 +132,7 @@ function todoActions(todo) {
   }
   const grill = grillButton(todo)
   if (todo.sessionState || todo.grillDir) {
-    // Focusing a pane needs herdr on this machine. Where it's missing the
+    // Focusing a pane needs rex on this machine. Where it's missing the
     // button is greyed out with the reason on hover rather than dropped —
     // the row still has a session worth showing, just no way to jump to it.
     const focusReason = sessionFocusDisabledReason(getState().capabilities)
@@ -153,9 +153,9 @@ function todoActions(todo) {
         : ''
     return `${openBtn}${completeBtn}${del}`
   }
-  // herdr への投入はここからはしない: TODO は「プロンプトを作成」→ Grilled で内容を
+  // Rex への投入はここからはしない: TODO は「プロンプトを作成」→ Grilled で内容を
   // 詰め、「目標に登録」で今週終わらせるタスク(目標ページ)に入れ、そこから
-  // 投入する(手動の「投入」か自動投入)。Grilled 前は「プロンプトを作成」と、herdr に
+  // 投入する(手動の「投入」か自動投入)。Grilled 前は「プロンプトを作成」と、Rex に
   // 流さない前提の控えめな「目標に登録」。Grilled 後は「目標に登録」(登録済み
   // なら「今週の目標」)だけが出る。
   const goal = weekGoalButton(todo, (getState().weekQueue?.todos ?? []).map((t) => t.id))
@@ -282,7 +282,7 @@ export function renderTodos() {
 async function openSession(id) {
   try {
     await api.openTodoSession(id)
-    toast('herdr セッションを前面化しました')
+    toast('Rex セッションを前面化しました')
     await refreshTodos()
   } catch (err) {
     toastError(err.message)
@@ -296,7 +296,7 @@ async function deleteTodo(id) {
     toast(`「${escapeHtml(todo?.title ?? '')}」を削除しました`)
     await refreshBoth()
   } catch (err) {
-    // A live herdr session blocks deletion (409): not a failure, a request
+    // A live rex session blocks deletion (409): not a failure, a request
     // to end the session first — the message says so.
     if (err.extra?.code === 'session_alive' || err.extra?.code === 'session_unverified') {
       toastWarning(err.message)
@@ -325,7 +325,7 @@ async function grillTodo(id) {
 async function startSkillSession() {
   try {
     await api.startSkillSession()
-    toast('herdr に Claude Code を開きました。続けて依頼文を入力してください')
+    toast('Rex に Claude Code を開きました。続けて依頼文を入力してください')
   } catch (err) {
     if (err.extra?.code === 'skill_not_installed') {
       toastWarning(err.message)
@@ -443,7 +443,7 @@ function handleListClick(ev) {
   if (action === 'delete') {
     twoStepConfirm(btn, () => deleteTodo(id))
   } else if (action === 'toggle-complete') {
-    // complete は herdr のワークスペースを畳むので、最大10秒ブロックしうる。
+    // complete は Rex のワークスペースを畳むので、最大10秒ブロックしうる。
     // 押しっぱなしにすると二重送信になり、2回目は「元は走っていた」を判別
     // できないまま走る(todoCompletionService の done ガードが最後の砦だが、
     // そこに頼らせない)。
@@ -459,14 +459,14 @@ function handleListClick(ev) {
     twoStepConfirm(btn, run, {
       armedText: isCheck ? null : '完了する？',
       restoreText: isCheck ? null : '完了にする',
-      hint: isCheck ? 'もう一度クリックで完了します（herdrセッションも閉じます）' : null,
+      hint: isCheck ? 'もう一度クリックで完了します（Rexセッションも閉じます）' : null,
     })
   } else if (action === 'add-to-week') {
     withButtonBusy(btn, async () => {
       try {
         const data = await addTodoToCurrentWeek(id)
         const entry = data.todos.find((t) => t.id === id)
-        toast(entry && entry.dispatch === false ? '自分でやるタスクとして今週の目標に登録しました(herdr には投入しません)' : '目標の「今週終わらせるタスク」に登録しました')
+        toast(entry && entry.dispatch === false ? '自分でやるタスクとして今週の目標に登録しました(Rex には投入しません)' : '目標の「今週終わらせるタスク」に登録しました')
       } catch (err) {
         toastError(err.message)
       }

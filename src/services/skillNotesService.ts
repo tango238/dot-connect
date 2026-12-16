@@ -7,7 +7,7 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ExecFn } from '../herdr/exec'
+import type { ExecFn } from '../rex/exec'
 import { BadRequestError } from './errors'
 
 export const NOTES_TEMPLATES: Readonly<Record<string, string>> = {

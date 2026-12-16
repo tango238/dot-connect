@@ -38,12 +38,12 @@ describe('isGrilled / weekGoalButton', () => {
     expect(isGrilled({ ...grilled, grilledAt: null })).toBe(false)
     expect(isGrilled(undefined)).toBe(false)
   })
-  test('offers 目標に登録 (herdr) for a grilled todo, 目標に登録 (self) for an ungrilled one, and the registered mark when queued', () => {
+  test('offers 目標に登録 (rex) for a grilled todo, 目標に登録 (self) for an ungrilled one, and the registered mark when queued', () => {
     expect(weekGoalButton(grilled, [])).toMatchObject({ registered: false, action: 'add-to-week', label: '目標に登録' })
     expect(weekGoalButton(grilled, [7])).toMatchObject({ registered: true, label: '今週の目標' })
     expect(weekGoalButton({ ...grilled, status: 'done' }, [])).toBeNull()
     expect(weekGoalButton({ ...grilled, grilledAt: null }, [])).toMatchObject({ registered: false, self: true, action: 'add-to-week', label: '目標に登録' })
-    // herdr か自分かは TODO 側の判定: 作業ディレクトリがあれば Grill 前でも herdr、明示の self はその逆
+    // Rex か自分かは TODO 側の判定: 作業ディレクトリがあれば Grill 前でも Rex、明示の self はその逆
     expect(weekGoalButton({ ...grilled, grilledAt: null, workspacePath: '/w' }, [])).toMatchObject({ registered: false, self: false })
     expect(weekGoalButton({ ...grilled, dispatchMode: 'self' }, [])).toMatchObject({ registered: false, self: true })
     expect(weekGoalButton({ ...grilled, grilledAt: null, dispatchMode: 'herdr' }, [])).toMatchObject({ registered: false, self: false })
