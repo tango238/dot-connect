@@ -237,17 +237,10 @@ async function changeDispatchMode(value) {
   )
 }
 
-// 期限の即時保存。今週の一覧にある TODO の期日は空にできない(週キューと同じ
-// 約束 —— weekQueue.js の changeDue)。
+// 期限の即時保存。
 async function changeDue(value) {
   const todo = currentTodo()
   if (!todo || (todo.dueDate ?? '') === value) return
-  const inWeek = (getState().weekQueue?.todos ?? []).some((t) => t.id === todo.id)
-  if (!value && inWeek) {
-    showDialogError('#due-error', '今週の一覧にある TODO の期日は空にできません')
-    renderDialog()
-    return
-  }
   const todoId = todo.id
   await runDialogAction(
     () => api.updateTodo(todoId, { dueDate: value || null }),

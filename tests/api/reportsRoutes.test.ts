@@ -124,28 +124,6 @@ describe('weekly goal', () => {
     expect(deps.db.query(`SELECT COUNT(*) AS n FROM weekly_goals`).get()).toEqual({ n: 0 })
   })
 
-  test('POST /generate returns a draft built from the week, without saving', async () => {
-    const { app, deps } = createTestApp()
-    todoRepo.create(deps.db, { title: '今週やる', dueDate: '2026-07-22', urgency: 5 })
-    const res = await app.request('/api/reports/weekly/goal/generate', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ weekStart: '2026-07-20' }),
-    })
-    const body = await readJson(res)
-    expect(res.status).toBe(200)
-    expect(body.data.body).toContain('## 今週の目標(7/20〜7/26)')
-    expect(body.data.body).toContain('今週やる(期日 7/22、緊5 重1)')
-    expect(deps.db.query(`SELECT COUNT(*) AS n FROM weekly_goals`).get()).toEqual({ n: 0 })
-
-    const bad = await app.request('/api/reports/weekly/goal/generate', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ weekStart: '2026-7-20' }),
-    })
-    expect(bad.status).toBe(400)
-  })
-
   test('POST /tidy rejects an empty goal', async () => {
     const { app } = createTestApp()
     const res = await app.request('/api/reports/weekly/goal/tidy', {
@@ -154,6 +132,19 @@ describe('weekly goal', () => {
       body: JSON.stringify({ body: '   ' }),
     })
     expect(res.status).toBe(400)
+  })
+})
+
+describe('completed record in weekly stats', () => {
+  test('その週に完了した TODO を並べる', async () => {
+    const { app, deps } = createTestApp()
+    const id = todoRepo.create(deps.db, { title: '終わった仕事' }).id
+    todoRepo.create(deps.db, { title: 'まだ' })
+    deps.db.run(`UPDATE todos SET status = 'done', completed_at = '2026-07-22 03:00:00' WHERE id = ?`, [id])
+    const res = await app.request('/api/reports/weekly/stats?weekStart=2026-07-20')
+    expect((await readJson(res)).data.completed).toEqual([
+      { id, title: '終わった仕事', milestoneTitle: null, completedAt: '2026-07-22 03:00:00' },
+    ])
   })
 })
 

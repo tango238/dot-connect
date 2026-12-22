@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
   buildSchedulePatch,
-  dueTodosOn,
   formatDayHeading,
   formatSchedule,
   formatTimeRange,
@@ -77,20 +76,6 @@ describe('scheduledTodosOn', () => {
       todo(6, '2026-10-30T09:00', null),
     ]
     expect(scheduledTodosOn(todos, '2026-10-30').map((t) => t.id)).toEqual([1, 2, 3])
-  })
-})
-
-describe('dueTodosOn', () => {
-  test('lists the day’s due TODOs open-first, then by priority, then id', () => {
-    const todos = [
-      todo(1, null, null, { dueDate: '2026-10-30', status: 'done' }),
-      todo(2, null, null, { dueDate: '2026-10-30', urgency: 3 }),
-      todo(3, null, null, { dueDate: '2026-10-30', urgency: 5 }),
-      todo(4, null, null, { dueDate: '2026-10-31' }),
-      todo(5, null, null, { dueDate: null }),
-      todo(6, null, null, { dueDate: '2026-10-30' }),
-    ]
-    expect(dueTodosOn(todos, '2026-10-30').map((t) => t.id)).toEqual([3, 2, 6, 1])
   })
 })
 

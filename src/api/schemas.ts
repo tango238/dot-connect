@@ -300,27 +300,23 @@ export const saveGoalSchema = z.object({
   body: z.string().max(GOAL_MAX_LENGTH, `目標は${GOAL_MAX_LENGTH}文字以内にしてください`),
 })
 
-// 「目標を生成」: 週を受けて下書きを返す(weeklyGoalDraftService.ts)。
-export const generateGoalSchema = z.object({ weekStart: dateString })
-
-// 「今週終わらせるタスク」の並び(weekQueueService.ts)。
-export const queueAddSchema = z.object({
-  weekStart: dateString,
-  todoId: z.number().int().positive(),
-  // Rex に投入する対象か。省略時は Grilled 済みなら true、そうでなければ false。
-  dispatch: z.boolean().optional(),
-})
-export const queueDispatchSchema = z.object({ weekStart: dateString, dispatch: z.boolean() })
-export const queueReorderSchema = z.object({
-  weekStart: dateString,
+// 「今日やることリスト」(dayListService.ts)。
+export const dayListQuerySchema = z.object({ date: dateString })
+export const dayListAddSchema = z
+  .object({
+    date: dateString,
+    todoId: z.number().int().positive().optional(),
+    title: z.string().trim().min(1).max(200).optional(),
+  })
+  .refine((v) => (v.todoId === undefined) !== (v.title === undefined), { message: 'todoId か title のどちらか一方を指定してください' })
+export const dayListReorderSchema = z.object({
+  date: dateString,
   todoIds: z.array(z.number().int().positive()).max(500),
 })
 
 // 「整理する」は未保存の入力にも効かせたいので、本文を直接受ける。
 export const tidyGoalSchema = z.object({
   body: z.string().trim().min(1, '整理する目標を入力してください').max(GOAL_MAX_LENGTH),
-  // 指定されると、その週の「今週終わらせるタスク」の完了状況も確認に使う。
-  weekStart: dateString.optional(),
 })
 
 // Rex の workspace/tab/pane ID。形式は Rex 側の都合で決まるので

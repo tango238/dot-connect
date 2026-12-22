@@ -25,6 +25,13 @@ export interface FastTodo {
   readonly leadMinutes: number
 }
 
+export interface CompletedTodo {
+  readonly id: number
+  readonly title: string
+  readonly milestoneTitle: string | null
+  readonly completedAt: string
+}
+
 export interface MilestoneStat {
   readonly milestoneId: number | null
   readonly title: string
@@ -48,6 +55,8 @@ export interface WeeklyStats {
   }
   /** 月曜から日曜の 7 日分、必ず 7 要素。 */
   readonly daily: readonly DailyStat[]
+  /** その週に完了した TODO の記録。新しい順。 */
+  readonly completed: readonly CompletedTodo[]
   /** 登録→完了が速かった順に最大 5 件。 */
   readonly fastest: readonly FastTodo[]
   readonly leadTime: {
@@ -166,6 +175,18 @@ function fastestTodos(db: Database, weekStart: string, weekEnd: string): FastTod
   }))
 }
 
+function completedTodos(db: Database, weekStart: string, weekEnd: string): CompletedTodo[] {
+  return db
+    .query(
+      `SELECT t.id, t.title, m.title AS milestoneTitle, t.completed_at AS completedAt
+       FROM todos t
+       LEFT JOIN milestones m ON m.id = t.completed_milestone_id
+       WHERE ${COMPLETED_IN_RANGE}
+       ORDER BY t.completed_at DESC, t.id DESC`
+    )
+    .all(weekStart, weekEnd) as CompletedTodo[]
+}
+
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null
   const sorted = [...values].sort((a, b) => a - b)
@@ -268,6 +289,7 @@ export function computeWeeklyStats(db: Database, weekStart: string, today: strin
       dispatchCount: dispatchEventRepo.countInRange(db, prevStart, prevEnd),
     },
     daily: dailyStats(db, weekStart, weekEnd),
+    completed: completedTodos(db, weekStart, weekEnd),
     fastest: fastestTodos(db, weekStart, weekEnd),
     leadTime: leadTimeStats(db, weekStart, weekEnd),
     onTime: onTimeStats(db, weekStart, weekEnd),

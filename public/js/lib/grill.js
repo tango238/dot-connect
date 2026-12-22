@@ -1,11 +1,9 @@
-import { isRexTask } from './dispatchMode.js'
-
 // Grill: a rex session where Claude Code interviews the user to firm up a
 // TODO. Which button a row shows is decided here so it stays testable.
 
 // Returns null when the row should offer neither (done, an ordinary task
 // session is already running, or the todo is already Grilled — then the
-// row offers 「目標に登録」 instead; see weekGoalButton).
+// row offers 「今日に追加」 instead; see todayButton).
 export function grillButton(todo) {
   if (todo.status === 'done') return null
   // grillDir wins over sessionState: the session may have died, but the
@@ -32,34 +30,17 @@ export function isGrilled(todo) {
 }
 
 /**
- * TODO 一覧の「目標に登録」: 未完了 TODO を今週終わらせるタスク(目標ページ)に
- * 足す導線。Rex か自分かは TODO 側の判定(dispatchMode.js: 明示指定、無ければ
- * 作業ディレクトリか Grilled があれば rex)で、自分でやるタスクなら self: true
- * (Rex には流さない)。既に入っていれば押せない印になる。セッション中・
- * Grill 中は出さない(その行には別のボタンがある)。
+ * TODO 一覧の「今日に追加」: 未完了 TODO を今日やることリストに足す導線。
+ * 既に入っていれば押せない印になる。セッション中・Grill 中は出さない
+ * (その行には別のボタンがある)。
  * @param {object} todo
- * @param {number[]} currentWeekIds 今週の並びにある TODO の id
- * @returns {{ registered: boolean, self?: boolean, action?: string, label: string, title: string } | null}
+ * @param {number[]} todayIds 今日のリストにある TODO の id
+ * @returns {{ registered: boolean, action?: string, label: string, title: string } | null}
  */
-export function weekGoalButton(todo, currentWeekIds = []) {
+export function todayButton(todo, todayIds = []) {
   if (!todo || todo.status === 'done' || todo.grillDir || todo.sessionState) return null
-  if (currentWeekIds.includes(todo.id)) {
-    return { registered: true, label: '今週の目標', title: '目標の「今週終わらせるタスク」に入っています' }
+  if (todayIds.includes(todo.id)) {
+    return { registered: true, label: '今日やる', title: '今日やることリストに入っています' }
   }
-  if (!isRexTask(todo)) {
-    return {
-      registered: false,
-      self: true,
-      action: 'add-to-week',
-      label: '目標に登録',
-      title: 'Rex には投入せず、自分でやるタスクとして目標の「今週終わらせるタスク」に追加します(作業ディレクトリを設定するか「プロンプトを作成」→ Grilled にすると Rex になります。詳細の「投入先」でも選べます)。期日が無ければ週末が付きます',
-    }
-  }
-  return {
-    registered: false,
-    self: false,
-    action: 'add-to-week',
-    label: '目標に登録',
-    title: 'Rex に投入する対象として目標の「今週終わらせるタスク」に追加します。期日が無ければ週末が付きます',
-  }
+  return { registered: false, action: 'add-to-today', label: '今日に追加', title: '今日やることリストに追加します' }
 }

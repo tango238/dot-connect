@@ -1,6 +1,5 @@
 // Rex に投入する TODO か、自分でやる TODO か —— TODO 側で決める。
-// 週の一覧(目標ページ)の「Rex」「自分」の印はこの判定の写し。
-// サーバー側の同じ判定は src/services/weekQueueService.ts の queueDispatchFor。
+// 今日やることリストの「Rex」「自分」の印はこの判定による。
 //
 //   dispatchMode 'herdr' / 'self' … 詳細の「投入先」で明示したもの(最優先)
 //   null(自動)                    … 作業ディレクトリがあるか Grilled 済みなら Rex、
@@ -27,7 +26,7 @@ export function dispatchDecision(todo) {
   return { rex: false, mode: 'auto', reason: '作業ディレクトリも Grilled も無し' }
 }
 
-/** Rex に投入する TODO か(「目標に登録」で Rex の印になるか)。 */
+/** Rex に投入する TODO か(リストで Rex の印になるか)。 */
 export function isRexTask(todo) {
   return dispatchDecision(todo)?.rex === true
 }

@@ -172,18 +172,17 @@ const MIGRATIONS: readonly string[] = [
     ics TEXT NOT NULL,
     fetched_at TEXT NOT NULL
   )`,
-  // 「今週終わらせるタスク」の並び(weekQueueRepo.ts)。週は weekly_goals と同じ
-  // 月曜の日付で、FK は張らない(目標より先に並びだけ作ることがある)。
-  `CREATE TABLE IF NOT EXISTS week_queue (
+  // 「今日やることリスト」(dayListRepo.ts)。removed=1 は「外した」の記録で、
+  // 期日がその日の TODO がまた自動で入らないようにする。
+  `CREATE TABLE IF NOT EXISTS day_list (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    week_start TEXT NOT NULL,
+    day TEXT NOT NULL,
     todo_id INTEGER NOT NULL REFERENCES todos(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
-    -- 1 なら Rex に投入する(自動投入の候補・手動の「投入」の対象)。0 は
-    -- 自分でやるタスクで、一覧には並ぶが投入しない。
-    dispatch INTEGER NOT NULL DEFAULT 1,
+    source TEXT NOT NULL DEFAULT 'manual' CHECK(source IN ('manual','due')),
+    removed INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(week_start, todo_id)
+    UNIQUE(day, todo_id)
   )`,
   `CREATE TABLE IF NOT EXISTS weekly_goals (
     week_start TEXT PRIMARY KEY,
@@ -236,7 +235,6 @@ const ADDITIVE_COLUMNS: readonly { table: string; column: string; definition: st
   { table: 'todos', column: 'dispatch_mode', definition: 'TEXT' },
   // 追加の作業ディレクトリ(JSON の文字列配列)。形の保証は todoRepo.ts。
   { table: 'todos', column: 'additional_workspace_paths', definition: "TEXT NOT NULL DEFAULT '[]'" },
-  { table: 'week_queue', column: 'dispatch', definition: 'INTEGER NOT NULL DEFAULT 1' },
   // 1日スケジュールに置く予定の開始・終了("YYYY-MM-DDTHH:MM" のローカル
   // 時刻、タイムゾーン無し)。両方 NULL が「予定なし」。片方だけ入ることは
   // ない(schemas.ts が両方同時の指定を要求する)。期日 due_date とは独立。

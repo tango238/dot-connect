@@ -14,7 +14,6 @@ import { initDay, renderDay } from './day.js'
 import { initPlan, renderPlan } from './plan.js'
 import { initAutoRun } from './autoRun.js'
 import { applyUploadDir, initSettingsDialog, openSettingsDialog } from './settingsDialog.js'
-import { initWeekQueue } from './weekQueue.js'
 import { initSnippetManager } from './snippetManager.js'
 import { getState, hasLinkedSession, managedSessionCount, subscribe } from './state.js'
 import { initTodoDetailDialog, openTodoDetail } from './todoDetailDialog.js'
@@ -37,7 +36,7 @@ const PAGE_RENDERERS = {
 
 function activePageName() {
   const el = document.querySelector('.page.active')
-  return el ? el.id.replace('page-', '') : 'report'
+  return el ? el.id.replace('page-', '') : 'day'
 }
 
 function renderActivePage() {
@@ -161,7 +160,6 @@ async function bootstrap() {
   initDay()
   initPlan()
   initReport()
-  initWeekQueue()
   initAutoRun()
   initPromptDialog()
   initTodoDetailDialog()
@@ -186,10 +184,6 @@ async function bootstrap() {
     renderActivePage()
   })
 
-  // The report is the page that opens at startup (index.html marks it
-  // active), so its week is loaded alongside the initial data rather than
-  // waiting for a click.
-  void ensureReportLoaded().then(renderActivePage)
   try {
     await loadInitial()
   } catch (err) {

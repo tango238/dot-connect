@@ -1,6 +1,5 @@
-// スケジュール page: Google カレンダーの「日」表示のように、1日分だけを
-// 描く。上段はその日が期日の TODO の一覧(カレンダーの「終日」欄に相当し、
-// タイムラインとは別に並べる)、下段は 0〜24 時のタイムラインで、予定
+// スケジュール page(起動時に開く): 1日分だけを描く。上段は「今日やること
+// リスト」(dayList.js)、下段は 0〜24 時のタイムラインで、予定
 // (scheduledStart/End)を持つ TODO をブロックとして置く。
 //
 // 時間帯のセルをクリックすると、その時刻から始まる予定を入れる小さなフォーム
@@ -11,7 +10,7 @@
 // 「今日」の線は 1 分おきに引き直す。選んでいる日が今日のときだけ出る。
 //
 // Google カレンダーの予定(設定で iCal 非公開 URL を登録したとき)は、
-// GET /api/calendar/events から選んでいる日の分だけ読み、終日は上段に、
+// GET /api/calendar/events から選んでいる日の分だけ読み、終日は「終日」欄に、
 // 時刻ありはタイムラインに TODO と一緒に並べる。読み取り専用なので、
 // ブロックは押せない。日を変えたとき・1 分おきの tick で読み直す ——
 // サーバー側が 15 分ごとに取り直しているので、画面もそれに追随する。
@@ -20,7 +19,6 @@ import { api } from './api.js'
 import { refreshBoth } from './data.js'
 import {
   buildSchedulePatch,
-  dueTodosOn,
   formatDayHeading,
   formatTimeRange,
   hasSchedule,
@@ -30,7 +28,7 @@ import {
   DEFAULT_DURATION_MINUTES,
 } from './lib/schedule.js'
 import { shiftIsoDate } from './lib/isoDate.js'
-import { priorityBadge } from './lib/priority.js'
+import { addTodoToDay, initDayList, loadDayList, renderDayList } from './dayList.js'
 import { openSettingsDialog } from './settingsDialog.js'
 import { getState } from './state.js'
 import { openTodoDetail } from './todoDetailDialog.js'
@@ -39,6 +37,8 @@ import { $, escapeHtml, toast, toastError, todayIso } from './utils.js'
 const NOW_TICK_MS = 60_000
 
 let selectedDate = todayIso()
+// 日付が変わったとき、今日を表示していたら新しい今日に移るための記録。
+let knownToday = selectedDate
 // Google カレンダーの予定。date は最後に読みに行った日(読み込み中も含む)
 // で、renderDay() はこれが selectedDate と違うときだけ読みに行く —— 描画の
 // たびに fetch しないため。status は null なら未取得。
@@ -50,27 +50,6 @@ let quickForm = null
 
 function isPageActive() {
   return $('#page-day')?.classList.contains('active') ?? false
-}
-
-function statusIcon(todo) {
-  if (todo.status === 'done') return '✔'
-  if (todo.sessionState === 'working') return '▶'
-  if (todo.sessionState === 'blocked') return '⏸'
-  return '○'
-}
-
-function prioBadge(todo) {
-  const badge = priorityBadge(todo)
-  if (!badge) return ''
-  return `<span class="prio-badge ${badge.className}" title="${badge.title}">${badge.label}</span>`
-}
-
-// 一覧の ms-chip と同じ見た目だが、ここでは紐付けの変更はしないので
-// data-ms-chip を付けず、クリックは行ごと詳細を開く。
-function msChip(todo) {
-  if (!todo.milestoneId) return ''
-  const color = escapeHtml(todo.milestoneColor ?? '#6ca4f8')
-  return `<span class="ms-chip" style="color:${color};background:color-mix(in srgb, ${color} 14%, transparent)"><span class="ms-dot" style="background:${color}"></span>${escapeHtml(todo.milestoneTitle)}</span>`
 }
 
 function calendarTag(name, color) {
@@ -87,24 +66,11 @@ function calendarAllDayItem(event) {
   </div>`
 }
 
-function dueItem(todo) {
-  const done = todo.status === 'done'
-  const scheduled = hasSchedule(todo) && todo.scheduledStart.slice(0, 10) === selectedDate
-    ? `<span class="day-due-time" title="この日の予定">${escapeHtml(formatTimeRange(todo))}</span>`
-    : ''
-  return `<div class="day-due-item ${done ? 'd' : ''}" role="button" tabindex="0" data-action="open-todo-detail" data-id="${todo.id}" title="クリックで詳細を表示">
-    <span class="st">${statusIcon(todo)}</span>
-    <span class="ttl"><span class="todo-id">#${todo.id}</span> ${escapeHtml(todo.title)}</span>
-    ${prioBadge(todo)}${msChip(todo)}${scheduled}
-  </div>`
-}
-
-function renderDueList(todos) {
-  const due = dueTodosOn(todos, selectedDate)
+function renderAllDay() {
   const allDay = calendar.date === selectedDate ? calendar.events.filter((e) => e.allDay) : []
-  $('#day-due-count').textContent = due.length ? `${due.length}件` : ''
-  const items = allDay.map(calendarAllDayItem).join('') + due.map(dueItem).join('')
-  $('#day-due-list').innerHTML = items || `<p class="day-due-empty">この日が期日のTODOはありません。</p>`
+  const host = $('#day-allday')
+  host.hidden = allDay.length === 0
+  host.innerHTML = allDay.map(calendarAllDayItem).join('')
 }
 
 function hourLabels() {
@@ -261,7 +227,8 @@ export function renderDay() {
   // 初めて開いたとき・日を変えたときだけ読みに行く(描画は 10 秒ポーリング
   // でも走るので、ここで毎回 fetch はしない)。
   if (calendar.date !== selectedDate && !calendar.loading) void loadCalendar(selectedDate)
-  renderDueList(todos)
+  renderDayList()
+  renderAllDay()
   renderTimeline(todos)
   renderCalendarStatus()
 }
@@ -359,11 +326,9 @@ async function saveQuickForm() {
   quickForm.busy = true
   $('[data-action="save-quick"]').disabled = true
   try {
-    if (todoId) {
-      await api.updateTodo(Number(todoId), patch)
-    } else {
-      await api.createTodo({ title, ...patch })
-    }
+    const saved = todoId ? await api.updateTodo(Number(todoId), patch) : await api.createTodo({ title, ...patch })
+    // 予定に入れたものは、その日のやることリストにも入れる。
+    await addTodoToDay(selectedDate, saved.id)
     quickForm = null
     await refreshBoth()
     renderQuickForm()
@@ -383,10 +348,13 @@ function selectDate(date) {
   if (!date) return
   selectedDate = date
   closeQuickForm()
+  void loadDayList(date)
   renderDay()
 }
 
 export function initDay() {
+  initDayList()
+  void loadDayList(selectedDate)
   $('#day-prev').addEventListener('click', () => selectDate(shiftIsoDate(selectedDate, -1)))
   $('#day-next').addEventListener('click', () => selectDate(shiftIsoDate(selectedDate, 1)))
   $('#day-today').addEventListener('click', () => selectDate(todayIso()))
@@ -420,11 +388,6 @@ export function initDay() {
     }
   })
   $('#page-day').addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter' && ev.target.closest('.day-due-item')) {
-      ev.preventDefault()
-      openTodoDetail(Number(ev.target.closest('.day-due-item').dataset.id))
-      return
-    }
     if (ev.key === 'Enter' && quickForm && ev.target.closest('#day-quick-form') && ev.target.tagName !== 'BUTTON') {
       ev.preventDefault()
       void saveQuickForm()
@@ -441,6 +404,12 @@ export function initDay() {
   })
 
   setInterval(() => {
+    const today = todayIso()
+    if (today !== knownToday) {
+      const followed = selectedDate === knownToday
+      knownToday = today
+      if (followed) selectDate(today)
+    }
     if (!isPageActive()) return
     // 現在時刻の線と一緒に、サーバーが取り直したカレンダーの予定も拾う。
     if (!calendar.loading) void loadCalendar(selectedDate)

@@ -13,6 +13,7 @@ import { createModelsRoutes } from './modelsRoutes'
 import { createPromptsRoutes } from './promptsRoutes'
 import { createPullRequestsRoutes } from './pullRequestsRoutes'
 import { createReportsRoutes } from './reportsRoutes'
+import { createDayListRoutes } from './dayListRoutes'
 import { createSettingsRoutes } from './settingsRoutes'
 import { createTodoAttachmentRoutes } from './todoAttachmentRoutes'
 import { createTodoCommentRoutes } from './todoCommentRoutes'
@@ -48,6 +49,7 @@ export function createApiRoutes(deps: AppDependencies): Hono {
   app.route('/milestones', createMilestonesRoutes(deps))
   app.route('/labels', createLabelsRoutes(deps))
   app.route('/reports', createReportsRoutes(deps))
+  app.route('/day-list', createDayListRoutes(deps))
   app.route('/herdr', createRexRoutes(deps))
   app.route('/prompts', createPromptsRoutes(deps))
   app.route('/workspaces', createWorkspacesRoutes(deps))

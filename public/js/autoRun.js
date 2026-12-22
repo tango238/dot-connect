@@ -1,25 +1,24 @@
-// 自動投入(auto mode): 「今週終わらせるタスク」の並びの上から順に、
+// 自動投入(auto mode): 「今日やることリスト」の上から順に、
 // Rex への投入を 1 件ずつ提案する。提案は確認ダイアログで、ユーザーが
 // 「投入する」を押したときだけ投入する —— 勝手に始めると Rex 側で権限の
 // 確認に引っかかることがあるため、通知して許可をもらうのが約束。
 //
-// 動く条件は lib/weekQueue.js の autoRunPlan が決める(未完了・セッション無し・
+// 動く条件は lib/dayList.js の autoRunPlan が決める(未完了・セッション無し・
 // Rex の印・作業ディレクトリあり)。
 //
-// 今週の並びは state.weekQueue(weekQueue.js が今日の属する週を読んで置く)
-// を見る。どのページを見ていても動くよう、state の変化と 30 秒おきの tick
-// で読み直す。
+// 今日の並びは state.dayList(dayList.js が読んで置く)を見る。どのページを
+// 見ていても動くよう、state の変化と 30 秒おきの tick で読み直す。
 
 import { api } from './api.js'
 import { refreshTodos } from './data.js'
 import { shouldWarnAboutDelivery } from './lib/dispatchResult.js'
 import { workspacePathListHtml } from './lib/todoFormFields.js'
-import { autoRunPlan } from './lib/weekQueue.js'
+import { autoRunPlan, visibleTodos } from './lib/dayList.js'
 import { getState, setState, subscribe } from './state.js'
-import { $, escapeHtml, toast, toastError, toastWarning } from './utils.js'
-import { currentWeekStart, QUEUE_CHANGED_EVENT, refreshCurrentWeekQueue } from './weekQueue.js'
+import { $, escapeHtml, toast, toastError, todayIso, toastWarning } from './utils.js'
+import { DAY_LIST_CHANGED_EVENT, refreshTodayList } from './dayList.js'
 
-const QUEUE_POLL_MS = 30_000
+const LIST_POLL_MS = 30_000
 
 // この起動中に「スキップ」した id。再起動で忘れる(また提案される)。
 const skipped = new Set()
@@ -28,12 +27,9 @@ let proposal = null
 let dispatching = false
 
 function queueTodosLive() {
-  const { weekQueue, todos } = getState()
-  if (!weekQueue || weekQueue.weekStart !== currentWeekStart()) return []
-  const byId = new Map(todos.map((t) => [t.id, t]))
-  // 行の「Rex」印(dispatch)は週の並び側の情報なので、state.todos の最新に
-  // 差し替えても持ち越す。
-  return weekQueue.todos.map((t) => ({ ...(byId.get(t.id) ?? t), queueDispatch: t.dispatch !== false }))
+  const { dayList, todos } = getState()
+  if (!dayList || dayList.date !== todayIso()) return []
+  return visibleTodos(dayList.entries, todos, dayList.date)
 }
 
 function isEnabled() {
@@ -63,7 +59,7 @@ function renderDialog() {
       <h2>自動投入: 次の TODO を Rex に投入しますか？</h2>
       <button type="button" class="btn btn-ghost" data-action="auto-skip" aria-label="閉じる(スキップ)">×</button>
     </div>
-    <div class="modal-sub">「今週終わらせるタスク」の並びの先頭で、Grilled 済みの TODO です。投入すると Rex に新しいセッションが開き、Claude Code がこの TODO に取りかかります。</div>
+    <div class="modal-sub">「今日やること」の上から順に選んだ TODO です。投入すると Rex に新しいセッションが開き、Claude Code がこの TODO に取りかかります。</div>
     <div class="auto-run-todo">
       <div class="auto-run-title"><span class="todo-id">#${todo.id}</span> ${escapeHtml(todo.title)}</div>
       <div class="auto-run-meta">
@@ -177,10 +173,10 @@ export function initAutoRun() {
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && proposal !== null && !dispatching) skip()
   })
-  document.addEventListener(QUEUE_CHANGED_EVENT, () => void refreshCurrentWeekQueue())
+  document.addEventListener(DAY_LIST_CHANGED_EVENT, () => void refreshTodayList())
   subscribe(() => maybePropose())
-  // 起動直後に今週の並びを読み(TODO 一覧の「目標に登録」の既登録判定にも使う)、
-  // 以降は 30 秒おきに読み直す。
-  void refreshCurrentWeekQueue()
-  setInterval(() => void refreshCurrentWeekQueue(), QUEUE_POLL_MS)
+  // 起動直後に今日のリストを読み(TODO 一覧の「今日に追加」の判定にも使う)、
+  // 以降は 30 秒おきに読み直す(日付が変わっても追従する)。
+  void refreshTodayList()
+  setInterval(() => void refreshTodayList(), LIST_POLL_MS)
 }

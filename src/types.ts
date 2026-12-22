@@ -164,8 +164,7 @@ export interface Todo {
   readonly grilledAt: string | null
   // Rex に投入する TODO か、自分でやる TODO か(TODO 側で決める)。null は
   // 「自動」: 作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ
-  // 自分。週の一覧(week_queue.dispatch)はこの判定の写しで、変わると同期する
-  // (weekQueueService.ts の queueDispatchFor / syncQueueDispatch)。
+  // 自分(判定は public/js/lib/dispatchMode.js)。
   readonly dispatchMode: DispatchMode
   // Always present (empty when none are linked). Carried on the todo itself
   // rather than fetched separately because the detail dialog holds only a

@@ -250,7 +250,7 @@ h1 { font-size: 20px; font-weight: 700; }
 .todo:hover { border-color: var(--text-faint); }
 .todo.is-done { opacity: .62; }
 /* Grilled 済み(内容が詰まっている)TODO: 枠と背景をアクセント色で薄く塗って、
-   「目標に登録」できる行だと分かるようにする。 */
+   「今日に追加」して投入できる行だと分かるようにする。 */
 .todo.is-grilled { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--bg-raise)); }
 /* .btn と同じ寸法(文字サイズ・余白・枠)にして、隣の「プロンプトを作成」と高さと位置が揃うようにする。 */
 .todo-week-tag { display: inline-flex; align-items: center; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 6px; padding: 5px 12px; white-space: nowrap; }
@@ -533,6 +533,15 @@ h1 { font-size: 20px; font-weight: 700; }
 .rep-goal #goal-status.dirty { color: var(--working); }
 
 /* ---------- plan timeline ---------- */
+.plan-progress-group { margin-bottom: 16px; }
+.plan-progress-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; }
+.plan-progress-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; flex: 1; min-width: 0; }
+.plan-pct, .plan-remaining { font-family: var(--mono); font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+.plan-meter { width: 120px; height: 6px; border-radius: 3px; background: var(--bg-hover); overflow: hidden; flex-shrink: 0; }
+.plan-meter i { display: block; height: 100%; }
+.plan-date { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-dim); flex-shrink: 0; }
+.plan-date.late { color: var(--blocked); }
+.plan-date input { font: inherit; font-size: 12px; background: var(--bg-raise); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
 .plan-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-raise); padding: 18px 20px 22px; overflow-x: auto; }
 .plan-weeks { display: flex; margin-left: 200px; border-bottom: 1px solid var(--border); padding-bottom: 6px; min-width: 480px; }
 .plan-weeks span { flex: 1; font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
@@ -648,7 +657,7 @@ h1 { font-size: 20px; font-weight: 700; }
 .auto-run-title { font-weight: 600; font-size: 14px; }
 .auto-run-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 12px; color: var(--text-dim); }
 .auto-run-meta code { font-family: var(--mono); font-size: 11.5px; color: var(--text); }
-/* ---------- 今週終わらせるタスク(目標ページ) ---------- */
+/* ---------- 今日やることリスト(スケジュール) ---------- */
 .queue-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12.5px; color: var(--text-dim); margin-bottom: 10px; }
 .queue-auto .settings-check { color: var(--text); font-weight: 600; }
 .queue-next { flex-basis: 100%; }
@@ -671,13 +680,20 @@ h1 { font-size: 20px; font-weight: 700; }
 .queue-mode { font-size: 10.5px; font-weight: 700; border-radius: 8px; padding: 1px 7px; flex-shrink: 0; }
 .queue-mode.herdr { color: var(--accent); border: 1px solid rgba(63,182,168,.4); }
 .queue-mode.self { color: var(--text-dim); border: 1px solid var(--border); }
-.queue-due { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-dim); flex-shrink: 0; }
-.queue-due.overdue { color: var(--blocked); }
-.queue-due input { font: inherit; font-size: 12px; background: var(--bg-raise); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
 .queue-remove { padding: 0 6px; }
 .queue-empty { padding: 10px 12px; color: var(--text-dim); font-size: 12.5px; }
 .queue-add { display: flex; gap: 8px; margin-top: 10px; }
-.queue-add select { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.queue-add input { flex: 1; min-width: 0; font: inherit; font-size: 13px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+.todo-check.checked { color: var(--done-unread); border-color: var(--done-unread); }
+.queue-row .todo-check { margin-top: 0; }
+.day-pick { margin: 14px 0 18px; }
+.day-pick-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+.day-pick-head input { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+.day-pick-list { max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-raise); }
+.day-pick-group { padding: 6px 10px 2px; font-size: 11px; font-weight: 700; color: var(--text-faint); }
+.day-pick-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; font-size: 13px; }
+.day-pick-row:hover { background: var(--bg-hover); }
+.day-pick-add { padding: 0 8px; }
 .modal {
   background: var(--bg-raise); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: 0 20px 60px rgba(0,0,0,.5); width: 100%; max-width: 480px;
@@ -916,10 +932,10 @@ h1 { font-size: 20px; font-weight: 700; }
     <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-expanded="true">«</button>
     <div class="logo"><div class="logo-dot"></div><div class="logo-name">dot<span>-</span>connect</div></div>
     <nav aria-label="メイン">
-      <button class="nav-btn" data-page="report" aria-current="page" title="目標"><span class="n-ico">▤</span><span class="nav-label">目標</span><span class="nav-count nav-done-today" id="count-done-today" aria-label="今日完了した TODO">–</span></button>
+      <button class="nav-btn" data-page="day" aria-current="page" title="スケジュール"><span class="n-ico">◷</span><span class="nav-label">スケジュール</span></button>
+      <button class="nav-btn" data-page="report" title="目標"><span class="n-ico">▤</span><span class="nav-label">目標</span><span class="nav-count nav-done-today" id="count-done-today" aria-label="今日完了した TODO">–</span></button>
       <div class="running-todos" aria-label="実行中のTODO" hidden></div>
       <button class="nav-btn" data-page="todos" title="TODO"><span class="n-ico">☑</span><span class="nav-label">TODO</span><span class="nav-count" id="count-todos">–</span></button>
-      <button class="nav-btn" data-page="day" title="スケジュール"><span class="n-ico">◷</span><span class="nav-label">スケジュール</span></button>
       <button class="nav-btn" data-page="plan" title="計画"><span class="n-ico">▦</span><span class="nav-label">計画</span></button>
       <button class="nav-btn" data-page="milestones" title="マイルストーン"><span class="n-ico">◆</span><span class="nav-label">マイルストーン</span><span class="nav-count" id="count-ms">–</span></button>
     </nav>
@@ -943,7 +959,7 @@ h1 { font-size: 20px; font-weight: 700; }
         <button class="btn btn-accent" id="new-todo-toggle">＋ 新規TODO</button>
       </div>
       <div class="running-todos running-todos-inline" aria-label="実行中のTODO" hidden></div>
-      <p class="page-sub">TODO は「目標に登録」で目標ページの「今週終わらせるタスク」へ(内容を詰めるなら先に「プロンプトを作成」→ Grilled)。作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分でやるタスクになり、詳細の「投入先」で明示もできます。Rex への投入は目標ページから(手動か自動投入)。完了は手動で確定します。</p>
+      <p class="page-sub">TODO は「今日に追加」でスケジュールの今日やることリストへ(内容を詰めるなら先に「プロンプトを作成」→ Grilled)。作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分でやるタスクになり、詳細の「投入先」で明示もできます。Rex への投入は今日やることリストから(手動か自動投入)。完了は手動で確定します。</p>
       <div class="inline-form stacked" id="new-todo-form" hidden></div>
       <div class="filters" role="group" aria-label="フィルタ">
         <button class="chip" data-filter="recent" aria-pressed="true">最近の更新</button>
@@ -971,7 +987,7 @@ h1 { font-size: 20px; font-weight: 700; }
     </section>
 
     <!-- ============ DAY (schedule) ============ -->
-    <section class="page" id="page-day" aria-label="スケジュール">
+    <section class="page active" id="page-day" aria-label="スケジュール">
       <div class="page-head">
         <h1>スケジュール</h1>
         <span class="rep-week" id="day-heading"></span>
@@ -983,9 +999,21 @@ h1 { font-size: 20px; font-weight: 700; }
           <button class="btn" id="day-today">今日</button>
         </div>
       </div>
-      <p class="page-sub">1日分の予定。上はこの日が期日のTODO、下は開始・終了時刻を設定したTODOのタイムラインです。時間帯をクリックすると予定を入れられます。設定で Google カレンダーの iCal URL を登録すると、その予定も重なります。</p>
-      <div class="todo-group-label day-sec-label">期日 <span id="day-due-count"></span></div>
-      <div class="day-due" id="day-due-list"></div>
+      <p class="page-sub">一日の始めに「今日やること」を作り、随時足す・並べ替える・外す。期日がその日の TODO は自動で入ります。下は時間帯の予定で、時間帯をクリックすると予定を入れられます(入れた TODO はリストにも入ります)。</p>
+      <section id="day-list" aria-label="やることリスト">
+        <div class="todo-group-label day-sec-label"><span id="daylist-title">今日やること</span> <span id="daylist-count"></span></div>
+        <div class="queue-auto" id="daylist-auto"></div>
+        <div class="queue-list" id="daylist-rows"></div>
+        <div class="queue-add">
+          <input id="daylist-new" type="text" maxlength="200" placeholder="新しい TODO を入力して Enter" aria-label="新しい TODO のタイトル">
+          <button type="button" class="btn btn-accent" data-action="day-create">追加</button>
+        </div>
+        <div class="day-pick">
+          <div class="day-pick-head">TODO から選ぶ<input id="daylist-search" type="search" placeholder="番号・タイトル・マイルストーンで絞り込み" aria-label="候補の絞り込み"></div>
+          <div class="day-pick-list" id="daylist-candidates"></div>
+        </div>
+      </section>
+      <div class="day-due" id="day-allday" aria-label="終日の予定" hidden></div>
       <div class="todo-group-label day-sec-label">タイムライン</div>
       <p class="day-cal-status" id="day-cal-status" aria-live="polite"></p>
       <div class="inline-form day-quick" id="day-quick-form" hidden></div>
@@ -1004,7 +1032,8 @@ h1 { font-size: 20px; font-weight: 700; }
         <h1>計画</h1>
         <span class="rep-week" id="plan-range"></span>
       </div>
-      <p class="page-sub">マイルストーンの期間と進捗をタイムラインで俯瞰。バーの塗りが紐付きTODOの完了率、◆が期日付きTODOの期日です。</p>
+      <p class="page-sub">上はマイルストーンの完了率と残りの TODO。日付を入れた TODO は、その日の「今日やること」に自動で入ります。下はタイムラインで、バーの塗りが完了率、◆が TODO の日付です。</p>
+      <div id="plan-progress"></div>
       <div id="plan-invalid-note"></div>
       <div class="plan-wrap">
         <div class="plan-weeks" id="plan-weeks"></div>
@@ -1014,7 +1043,7 @@ h1 { font-size: 20px; font-weight: 700; }
     </section>
 
     <!-- ============ REPORT ============ -->
-    <section class="page active" id="page-report" aria-label="目標">
+    <section class="page" id="page-report" aria-label="目標">
       <div class="page-head">
         <h1>目標</h1>
       </div>
@@ -1033,21 +1062,10 @@ h1 { font-size: 20px; font-weight: 700; }
         <textarea id="goal-text" rows="8" maxlength="4000" placeholder="この週に達成したいことを Markdown で自由に書く。例:&#10;# 今週の目標&#10;- [ ] 検索リニューアルのPRを出す&#10;- [ ] CIを4分以内にする" aria-label="週の目標(Markdown)" hidden></textarea>
         <div class="rep-goal-actions">
           <button class="btn btn-accent" id="goal-save" type="button" disabled>保存</button>
-          <button class="btn" id="goal-generate" type="button" title="この週に期限のあるマイルストーン・TODO と、緊急度・重要度の高いものを拾って目標の下書きを作ります">目標を生成</button>
           <button class="btn" id="goal-tidy" type="button">整理する</button>
           <button class="btn btn-ghost" id="goal-undo" type="button" hidden>元に戻す</button>
-          <span class="field-hint">Markdown で書けます(# 見出し、- 箇条書き、- [ ] チェック、**太字**)。保存した目標は AI の振り返りにも渡されます。「目標を生成」はこの週に期限のあるマイルストーン・TODO と緊急度・重要度の高いものから下書きを作り、「整理する」は内容を変えずに読みやすく整え、完了済みの TODO は [x] にして保存します。</span>
+          <span class="field-hint">Markdown で書けます(# 見出し、- 箇条書き、- [ ] チェック、**太字**)。保存した目標は AI の振り返りにも渡されます。「整理する」は内容を変えずに読みやすく整え、完了済みの TODO は [x] にして保存します。</span>
         </div>
-      </section>
-      <!-- 今週終わらせるタスク: 目標の下の実行順リスト。中身は weekQueue.js が
-           描き、期日の入力は change で即保存するので、再描画で
-           失われる下書きは追加セレクトの選択だけ(それも weekQueue.js が保つ)。 -->
-      <section class="rep-sec rep-queue" id="report-week-queue" hidden aria-label="今週終わらせるタスク">
-        <h2>今週終わらせるタスク <span class="rep-sub-tag" id="queue-count"></span><span class="rep-fresh" id="queue-week"></span></h2>
-        <div class="queue-auto" id="queue-auto"></div>
-        <div class="queue-list" id="queue-list"></div>
-        <div class="queue-add" id="queue-add"></div>
-        <p class="field-hint">「目標を生成」で拾った TODO がここに並びます(期日の無い TODO には週末の期日が付きます)。↑↓ で実行順、期日欄で期日を変えられます。自動投入を有効にすると、上から順に 1 件ずつ、Rex への投入を<strong>確認してから</strong>行います。候補になるのは「Rex」の印があり作業ディレクトリのある TODO だけです。各行の「Rex」「自分」の印は TODO 側で決まるもの(作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分。TODO 詳細の「投入先」で明示できます)で、「自分」の行は一覧に並んだまま投入の対象から外れます。</p>
       </section>
       <div id="report-analysis"></div>
     </section>

@@ -152,18 +152,14 @@ export const api = {
   getReportGoal: (weekStart) =>
     request('GET', `/api/reports/weekly/goal?weekStart=${encodeURIComponent(weekStart)}`),
   saveReportGoal: (weekStart, body) => request('POST', '/api/reports/weekly/goal', { weekStart, body }),
-  tidyReportGoal: (body, weekStart) => request('POST', '/api/reports/weekly/goal/tidy', { body, weekStart }),
-  // その週に期限のあるマイルストーン・TODO と優先度の高いものから、目標の
-  // 下書き(Markdown)を作る。`{ body }`。保存はしない。
-  generateReportGoal: (weekStart) => request('POST', '/api/reports/weekly/goal/generate', { weekStart }),
-  // 「今週終わらせるタスク」の並び。どれも `{ weekStart, weekEnd, todos }`
-  // (todos は実行順)。足すと期日の無い TODO には weekEnd が付く。
-  getWeekQueue: (weekStart) => request('GET', `/api/reports/weekly/queue?weekStart=${encodeURIComponent(weekStart)}`),
-  addToWeekQueue: (weekStart, todoId) => request('POST', '/api/reports/weekly/queue', { weekStart, todoId }),
-  removeFromWeekQueue: (weekStart, todoId) =>
-    request('DELETE', `/api/reports/weekly/queue/${todoId}?weekStart=${encodeURIComponent(weekStart)}`),
-  reorderWeekQueue: (weekStart, todoIds) => request('PUT', '/api/reports/weekly/queue/order', { weekStart, todoIds }),
-  // 行の「Rex に投入する/しない」。
+  tidyReportGoal: (body) => request('POST', '/api/reports/weekly/goal/tidy', { body }),
+  // 「今日やることリスト」。どれも `{ date, entries, previous }` を返す。
+  getDayList: (date) => request('GET', `/api/day-list?date=${encodeURIComponent(date)}`),
+  // input は { todoId } か、新しい TODO を作る { title }。
+  addToDayList: (date, input) => request('POST', '/api/day-list', { date, ...input }),
+  removeFromDayList: (date, todoId) => request('DELETE', `/api/day-list/${todoId}?date=${encodeURIComponent(date)}`),
+  reorderDayList: (date, todoIds) => request('PUT', '/api/day-list/order', { date, todoIds }),
+
   // Live numbers for the week (no claude call, safe to re-fetch freely).
   getReportStats: (weekStart) =>
     request('GET', `/api/reports/weekly/stats${weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : ''}`),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { autoRunPlan, dispatchReadiness, moveId, queueModeLabel } from '../../public/js/lib/weekQueue.js'
+import { autoRunPlan, candidateGroups, dispatchReadiness, moveId, queueModeLabel, visibleTodos } from '../../public/js/lib/dayList.js'
 
 const ready = (id, extra = {}) => ({ id, title: `t${id}`, status: 'open', sessionState: null, grillDir: null, grilledAt: '2026-11-01 00:00:00', workspacePath: '/w', ...extra })
 
@@ -66,5 +66,38 @@ describe('queueDispatch flag', () => {
     const plan = autoRunPlan(queue)
     expect(plan.candidate.id).toBe(2)
     expect(plan.waiting.map((w) => w.todo.id)).toEqual([1])
+  })
+})
+
+const DAY = '2026-12-22'
+const todo = (id, extra = {}) => ({ id, title: `t${id}`, status: 'open', sessionState: null, dueDate: null, urgency: 1, importance: 1, ...extra })
+const entry = (todoId, source = 'manual', removed = false) => ({ todoId, source, removed })
+
+describe('visibleTodos', () => {
+  test('手で足した順に並び、期日がその日の TODO は行が無くても後ろに優先順で載る', () => {
+    const todos = [todo(1), todo(2), todo(3, { dueDate: DAY }), todo(4, { dueDate: DAY, urgency: 5 })]
+    expect(visibleTodos([entry(2), entry(1)], todos, DAY).map((t) => t.id)).toEqual([2, 1, 4, 3])
+  })
+
+  test('外した TODO と、期日が移った due の行は載らない', () => {
+    const todos = [todo(1, { dueDate: DAY }), todo(2, { dueDate: '2026-12-23' })]
+    expect(visibleTodos([entry(1, 'due', true), entry(2, 'due')], todos, DAY)).toEqual([])
+  })
+})
+
+describe('candidateGroups', () => {
+  const todos = [todo(1, { dueDate: '2026-12-01' }), todo(2), todo(3), todo(4, { status: 'done' }), todo(5)]
+  const previous = { date: '2026-12-21', entries: [entry(2), entry(4)] }
+
+  test('期限超過・前回の未完了・その他に分け、載っている TODO と完了は出さない', () => {
+    const groups = candidateGroups(todos, [5], previous, DAY)
+    expect(groups.overdue.map((t) => t.id)).toEqual([1])
+    expect(groups.unfinished.map((t) => t.id)).toEqual([2])
+    expect(groups.others.map((t) => t.id)).toEqual([3])
+  })
+
+  test('番号やタイトルで絞り込める', () => {
+    const groups = candidateGroups(todos, [], null, DAY, '#3')
+    expect([...groups.overdue, ...groups.unfinished, ...groups.others].map((t) => t.id)).toEqual([3])
   })
 })

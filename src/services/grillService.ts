@@ -15,7 +15,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import * as todoRepo from '../db/todoRepo'
-import { syncQueueDispatch } from './weekQueueService'
 import { ExecTimeoutError } from '../rex/exec'
 import type { RexClient } from '../rex/rexClient'
 import { assertPromptTextSupported } from '../rex/promptArgs'
@@ -358,11 +357,6 @@ async function finishGrillOnce(
   if (!finished) {
     throw new Error(`Failed to load todo ${todoId} after finishing grill`)
   }
-  // Grill 前に「自分でやる」として今週の一覧に入れていた TODO は、Grilled に
-  // なった時点で Rex に投入する対象へ切り替える(明示的に「自分でやる」と
-  // 指定してあればそのまま)。Rex か自分かは TODO 側で決まるので、一覧側で
-  // 登録し直す必要はない。
-  syncQueueDispatch(db, finished)
   return finished
 }
 

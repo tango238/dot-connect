@@ -3,7 +3,7 @@
 import { api } from './api.js'
 import { refreshBoth, refreshTodos, refreshWorkspaces, toggleTodoComplete } from './data.js'
 import { sessionFocusDisabledReason } from './lib/capabilities.js'
-import { grillButton, isGrilled, weekGoalButton } from './lib/grill.js'
+import { grillButton, isGrilled, todayButton } from './lib/grill.js'
 import { newTodoMenuItems } from './lib/newTodoMenu.js'
 import { dueBadge } from './lib/dueBadge.js'
 import { shouldRestoreCapturedForm } from './lib/formCapture.js'
@@ -31,7 +31,7 @@ import { isEditingTodoDetail, openTodoDetail } from './todoDetailDialog.js'
 import { todoFormFieldsHtml } from './lib/todoFormFields.js'
 import { modelOptions, priorityLevelOptions } from './todoFormOptions.js'
 import { $, $all, escapeHtml, toast, toastError, toastWarning, todayIso, twoStepConfirm, withButtonBusy } from './utils.js'
-import { addTodoToCurrentWeek } from './weekQueue.js'
+import { addTodoToDay, todayListIds } from './dayList.js'
 
 // Synthetic id for the new-todo form in captureOpenFormValues/
 // restoreOpenFormValues below — it has no todo id of its own yet.
@@ -153,21 +153,18 @@ function todoActions(todo) {
         : ''
     return `${openBtn}${completeBtn}${del}`
   }
-  // Rex への投入はここからはしない: TODO は「プロンプトを作成」→ Grilled で内容を
-  // 詰め、「目標に登録」で今週終わらせるタスク(目標ページ)に入れ、そこから
-  // 投入する(手動の「投入」か自動投入)。Grilled 前は「プロンプトを作成」と、Rex に
-  // 流さない前提の控えめな「目標に登録」。Grilled 後は「目標に登録」(登録済み
-  // なら「今週の目標」)だけが出る。
-  const goal = weekGoalButton(todo, (getState().weekQueue?.todos ?? []).map((t) => t.id))
-  const goalBtn = !goal
+  // Rex への投入はここからはしない: 「今日に追加」でスケジュールの今日やること
+  // リストに入れ、そこから投入する(手動の「投入」か自動投入)。
+  const today = todayButton(todo, todayListIds())
+  const todayBtn = !today
     ? ''
-    : goal.registered
-      ? `<span class="todo-week-tag" title="${escapeHtml(goal.title)}">✓ ${goal.label}</span>`
-      : `<button class="btn ${goal.self ? '' : 'btn-accent'}" data-action="${goal.action}" data-id="${todo.id}" title="${escapeHtml(goal.title)}">${goal.label}</button>`
+    : today.registered
+      ? `<span class="todo-week-tag" title="${escapeHtml(today.title)}">✓ ${today.label}</span>`
+      : `<button class="btn btn-accent" data-action="${today.action}" data-id="${todo.id}" title="${escapeHtml(today.title)}">${today.label}</button>`
   const grillBtn = grill
     ? `<button class="btn" data-action="${grill.action}" data-id="${todo.id}" title="${escapeHtml(grill.title)}">${grill.label}</button>`
     : ''
-  return `${grillBtn}${goalBtn}${del}`
+  return `${grillBtn}${todayBtn}${del}`
 }
 
 function todoRow(todo) {
@@ -457,12 +454,11 @@ function handleListClick(ev) {
       restoreText: isCheck ? null : '完了にする',
       hint: isCheck ? 'もう一度クリックで完了します（Rexセッションも閉じます）' : null,
     })
-  } else if (action === 'add-to-week') {
+  } else if (action === 'add-to-today') {
     withButtonBusy(btn, async () => {
       try {
-        const data = await addTodoToCurrentWeek(id)
-        const entry = data.todos.find((t) => t.id === id)
-        toast(entry && entry.dispatch === false ? '自分でやるタスクとして今週の目標に登録しました(Rex には投入しません)' : '目標の「今週終わらせるタスク」に登録しました')
+        await addTodoToDay(todayIso(), id)
+        toast('今日やることリストに追加しました')
       } catch (err) {
         toastError(err.message)
       }

@@ -6,7 +6,6 @@
 // offer a manual regenerate.
 
 import { api, ApiError } from './api.js'
-import { refreshTodos } from './data.js'
 import { addDaysToDateStr, mondayOf } from './lib/week.js'
 import { canGoNext } from './lib/reportNav.js'
 import {
@@ -23,8 +22,7 @@ import { renderMarkdown } from './lib/markdown.js'
 import { formatDateTime } from './lib/todoDetail.js'
 import { getState, setState } from './state.js'
 import { openTodoDetail } from './todoDetailDialog.js'
-import { $, escapeHtml, formatMonthDay, toast, toastError, todayIso, twoStepConfirm } from './utils.js'
-import { loadQueue, renderWeekQueue } from './weekQueue.js'
+import { $, escapeHtml, formatMonthDay, toast, toastError, todayIso } from './utils.js'
 
 
 export function currentWeekStart() {
@@ -108,6 +106,23 @@ function barsSection(stats, today) {
   </div>`
 }
 
+function completedSection(stats) {
+  const items = stats.completed
+    .map(
+      (todo) => `<li>
+        <span class="rk">✔</span>
+        <div class="rt">
+          <button type="button" data-action="open-todo" data-id="${todo.id}">${escapeHtml(todo.title)}</button>
+          <div class="rm">#${todo.id}${todo.milestoneTitle ? ` · ${escapeHtml(todo.milestoneTitle)}` : ''}</div>
+        </div>
+        <span class="rl">${escapeHtml(shortDateTime(todo.completedAt))}</span>
+      </li>`
+    )
+    .join('')
+  const body = items ? `<ol class="rep-rank">${items}</ol>` : '<p>この週に完了したTODOはありません。</p>'
+  return `<div class="rep-sec"><h2>完了の記録 <span class="rep-sub-tag">${stats.completed.length}件</span></h2>${body}</div>`
+}
+
 function fastestSection(stats) {
   if (stats.fastest.length === 0) {
     return `<div class="rep-sec"><h2>登録から完了が速かったTODO</h2><p>この週に完了したTODOはありません。</p></div>`
@@ -169,6 +184,7 @@ function statsSection(stats, status, today) {
     return `<p class="page-sub">集計中…</p>`
   }
   return `<div class="rep-dash">${heroSection(stats)}${cardsSection(stats)}</div>
+    ${completedSection(stats)}
     ${barsSection(stats, today)}
     <div class="rep-grid2">${fastestSection(stats)}${breakdownSection(stats)}</div>`
 }
@@ -249,7 +265,6 @@ export function renderReport() {
   if (reportStatus === 'idle' || (reportStatus === 'loading' && !reportStats)) {
     container.innerHTML = `<p class="page-sub">読み込み中…</p>`
     $('#report-goal').hidden = true
-    $('#report-week-queue').hidden = true
     analysis.innerHTML = ''
     return
   }
@@ -257,8 +272,6 @@ export function renderReport() {
     reportHeader(reportWeekStart, reportLatestWeekStart) +
     statsSection(reportStats, reportStatsStatus, todayIso())
   $('#report-goal').hidden = false
-  $('#report-week-queue').hidden = false
-  renderWeekQueue()
   analysis.innerHTML = analysisSection(report, reportStatus, reportWeekStart)
 }
 
@@ -271,7 +284,7 @@ const goal = {
   saved: '', // last body known to be on the server for that week
   loaded: false,
   busy: false, // a save or tidy request is in flight
-  undo: null, // the text replaced by the last 整理する / 目標を生成, for 元に戻す
+  undo: null, // the text replaced by the last 整理する, for 元に戻す
 }
 
 const GOAL_PLACEHOLDER =
@@ -283,7 +296,6 @@ function goalEls() {
     text: $('#goal-text'),
     save: $('#goal-save'),
     tidy: $('#goal-tidy'),
-    generate: $('#goal-generate'),
     undo: $('#goal-undo'),
     status: $('#goal-status'),
     week: $('#goal-week'),
@@ -338,7 +350,6 @@ function renderGoalChrome() {
   renderGoalView()
   els.save.disabled = !ready || !goalDirty()
   els.tidy.disabled = !ready || els.text.value.trim().length === 0
-  els.generate.disabled = !ready
   els.undo.hidden = goal.undo === null || goal.busy
   els.week.textContent = goal.weekStart ? `${goal.weekStart} 週` : ''
   if (goal.loaded && !goal.busy) {
@@ -417,7 +428,7 @@ async function tidyGoal() {
   renderGoalChrome()
   setGoalStatus('整理しています… claude -p の実行のため数十秒かかる場合があります')
   try {
-    const { body: tidied } = await api.tidyReportGoal(body, weekStart)
+    const { body: tidied } = await api.tidyReportGoal(body)
     if (goal.weekStart !== weekStart) return
     goal.undo = before
     els.text.value = tidied
@@ -431,47 +442,6 @@ async function tidyGoal() {
     goal.busy = false
     renderGoalChrome()
   }
-}
-
-// 「目標を生成」: サーバーが DB から拾った下書きで本文を置き換えて保存する。
-// 既に何か書いてあれば、同じボタンをもう一度押したときだけ置き換える
-// (twoStepConfirm)。置き換える前の本文は「元に戻す」で戻せる。
-async function generateGoal() {
-  if (!goal.loaded || goal.busy) return
-  const els = goalEls()
-  const before = els.text.value
-  const weekStart = goal.weekStart
-  goal.busy = true
-  renderGoalChrome()
-  setGoalStatus('目標の下書きを作っています…')
-  try {
-    const { body, queued } = await api.generateReportGoal(weekStart)
-    if (goal.weekStart !== weekStart) return
-    goal.undo = before.trim() ? before : null
-    els.text.value = body
-    goal.busy = false
-    await saveGoal({ quiet: true })
-    // 拾った TODO は「今週終わらせるタスク」にも入った(期日も付いた)ので
-    // 一覧と TODO を読み直す。
-    await Promise.all([loadQueue(weekStart), refreshTodos()])
-    toast(`期限と優先度から目標の下書きを作って保存しました${queued ? `(今週のタスクに ${queued} 件追加)` : ''}`)
-  } catch (err) {
-    toastError(err.message)
-    if (goal.weekStart === weekStart) setGoalStatus('目標の生成に失敗しました(本文はそのままです)')
-  } finally {
-    goal.busy = false
-    renderGoalChrome()
-  }
-}
-
-function generateGoalClicked() {
-  if (!goal.loaded || goal.busy) return
-  const els = goalEls()
-  if (els.text.value.trim().length === 0) {
-    void generateGoal()
-    return
-  }
-  twoStepConfirm(els.generate, () => void generateGoal(), { armedText: '今の目標を置き換える？', restoreText: '目標を生成' })
 }
 
 async function undoTidy() {
@@ -510,7 +480,6 @@ function initGoalForm() {
   })
   els.save.addEventListener('click', () => void saveGoal())
   els.tidy.addEventListener('click', () => void tidyGoal())
-  els.generate.addEventListener('click', generateGoalClicked)
   els.undo.addEventListener('click', () => void undoTidy())
 }
 
@@ -552,7 +521,7 @@ async function loadWeek(weekStart) {
     reportStatsStatus: 'loading',
     reportLatestWeekStart: currentWeekStart(),
   })
-  await Promise.all([loadStats(weekStart), loadStoredReport(weekStart), loadGoal(weekStart), loadQueue(weekStart)])
+  await Promise.all([loadStats(weekStart), loadStoredReport(weekStart), loadGoal(weekStart)])
 }
 
 /** Re-fetches the displayed week's statistics without any loading state —

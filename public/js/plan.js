@@ -1,15 +1,20 @@
-// Plan page: a week-scale timeline of milestones, ranged dynamically from
+// Plan page: 上段は進行中のマイルストーンの完了率・残り件数と未完了の TODO
+// (日付をここで入れる。その日の「今日やること」に自動で入る)。下段は
+// a week-scale timeline of milestones, ranged dynamically from
 // their start/target dates (with a one-week margin on each side). TODOs that
 // carry a due date are listed under their milestone as a marker on that day;
 // due-dated TODOs with no milestone form a trailing 「マイルストーンなし」 group.
 
+import { api } from './api.js'
+import { refreshBoth } from './data.js'
+import { planProgress } from './lib/planProgress.js'
 import { computeRange, hasValidRange, posPct } from './lib/planRange.js'
 import { dueTodos, groupDueTodosByMilestone } from './lib/planTodos.js'
 import { compareTargetDate } from './lib/milestoneProgress.js'
 import { comparePriority, priorityBadge } from './lib/priority.js'
 import { getState } from './state.js'
 import { openTodoDetail } from './todoDetailDialog.js'
-import { $, escapeHtml, formatMonthDay, todayIso } from './utils.js'
+import { $, escapeHtml, formatMonthDay, toast, toastError, todayIso } from './utils.js'
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -82,7 +87,57 @@ function invalidDatesNote(excludedCount) {
   return `<p class="plan-invalid-note">${excludedCount}件のマイルストーンは日付が不正なため表示できません。</p>`
 }
 
+function progressRow(t, today) {
+  const late = t.dueDate && t.dueDate < today
+  return `<div class="queue-row">
+    <button type="button" class="queue-title" data-action="open-todo-detail" data-id="${t.id}" title="クリックで詳細を表示"><span class="todo-id">#${t.id}</span> ${escapeHtml(t.title)}</button>
+    <label class="plan-date ${late ? 'late' : ''}">日付
+      <input type="date" id="plan-date-${t.id}" data-id="${t.id}" value="${escapeHtml(t.dueDate ?? '')}">
+    </label>
+  </div>`
+}
+
+function progressGroup({ milestone, pct, remaining, todos }, today) {
+  const title = milestone
+    ? `<span class="ms-dot" style="width:8px;height:8px;border-radius:3px;background:${escapeHtml(milestone.color)}"></span>${escapeHtml(milestone.title)}`
+    : 'マイルストーンなし'
+  const meter = milestone
+    ? `<span class="plan-pct">${pct}% 完了</span><span class="plan-meter"><i style="width:${pct}%;background:${escapeHtml(milestone.color)}"></i></span>`
+    : ''
+  return `<div class="plan-progress-group">
+    <div class="plan-progress-head"><span class="plan-progress-title">${title}</span>${meter}<span class="plan-remaining">残り ${remaining}件</span></div>
+    ${todos.length ? `<div class="queue-list">${todos.map((t) => progressRow(t, today)).join('')}</div>` : ''}
+  </div>`
+}
+
+function renderProgress() {
+  const host = $('#plan-progress')
+  // 日付を入力している最中は描き直さない(入力欄が作り直されて途切れる)。
+  if (host.contains(document.activeElement) && document.activeElement.type === 'date') return
+  const { milestones, todos } = getState()
+  const today = todayIso()
+  const groups = planProgress(milestones, todos)
+  host.innerHTML = groups.length
+    ? groups.map((g) => progressGroup(g, today)).join('')
+    : `<p class="plan-empty">進行中のマイルストーンも未完了の TODO もありません。</p>`
+}
+
+async function saveDate(input) {
+  // 年を打っている途中の値(0002 年など)は保存しない。
+  if (input.value && input.value < '2000-01-01') return
+  const id = Number(input.dataset.id)
+  try {
+    await api.updateTodo(id, { dueDate: input.value || null })
+    toast(input.value ? `#${id} の日付を ${formatMonthDay(input.value)} にしました` : `#${id} の日付を外しました`)
+    input.blur()
+    await refreshBoth()
+  } catch (err) {
+    toastError(err.message)
+  }
+}
+
 export function renderPlan() {
+  renderProgress()
   const allMilestones = getState().milestones
   // 見送りは期限を外しているので、計画の線表には出さない(除外の注記にも数えない)。
   const plannable = allMilestones.filter((m) => m.status !== 'skipped')
@@ -135,6 +190,13 @@ export function renderPlan() {
 }
 
 export function initPlan() {
+  $('#plan-progress').addEventListener('click', (ev) => {
+    const todo = ev.target.closest('[data-action="open-todo-detail"]')
+    if (todo) openTodoDetail(Number(todo.dataset.id))
+  })
+  $('#plan-progress').addEventListener('change', (ev) => {
+    if (ev.target.type === 'date') void saveDate(ev.target)
+  })
   $('#plan-body').addEventListener('click', (ev) => {
     const todo = ev.target.closest('[data-action="open-todo-detail"]')
     if (todo) {
