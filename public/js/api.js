@@ -146,13 +146,6 @@ export const api = {
   deleteCalendar: (id) => request('DELETE', `/api/calendar/sources/${id}`),
   refreshOneCalendar: (id) => request('POST', `/api/calendar/sources/${id}/refresh`),
 
-  getLatestReport: () => request('GET', '/api/reports/weekly/latest'),
-  // The week's goal (free text). GET never 404s: an unwritten week comes
-  // back with an empty body. tidy returns the reworded text without saving.
-  getReportGoal: (weekStart) =>
-    request('GET', `/api/reports/weekly/goal?weekStart=${encodeURIComponent(weekStart)}`),
-  saveReportGoal: (weekStart, body) => request('POST', '/api/reports/weekly/goal', { weekStart, body }),
-  tidyReportGoal: (body) => request('POST', '/api/reports/weekly/goal/tidy', { body }),
   // 「今日やることリスト」。どれも `{ date, entries, previous }` を返す。
   getDayList: (date) => request('GET', `/api/day-list?date=${encodeURIComponent(date)}`),
   // input は { todoId } か、新しい TODO を作る { title }。
@@ -163,10 +156,6 @@ export const api = {
   // Live numbers for the week (no claude call, safe to re-fetch freely).
   getReportStats: (weekStart) =>
     request('GET', `/api/reports/weekly/stats${weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : ''}`),
-  getReportByWeek: (weekStart) =>
-    request('GET', `/api/reports/weekly?weekStart=${encodeURIComponent(weekStart)}`),
-  generateReport: (weekStart) =>
-    request('POST', '/api/reports/weekly/generate', weekStart ? { weekStart } : {}),
 
   rexCompatibility: () => request('GET', '/api/herdr/compatibility'),
   checkRexCompatibility: () => request('POST', '/api/herdr/compatibility/check'),

@@ -280,24 +280,9 @@ export const updateLabelSchema = z.object({
   color: colorString.optional(),
 })
 
-export const generateReportSchema = z.object({
-  weekStart: dateString.optional(),
-})
-
-export const weekStartQuerySchema = z.object({
-  weekStart: dateString,
-})
-
 // GET /api/reports/weekly/stats: 省略時はサーバー側で今週(直近の月曜)。
 export const optionalWeekStartQuerySchema = z.object({
   weekStart: dateString.optional(),
-})
-
-// 週の目標。空文字は「目標を消す」なので許す。前後の空白は保存前に落とす。
-export const GOAL_MAX_LENGTH = 4000
-export const saveGoalSchema = z.object({
-  weekStart: dateString,
-  body: z.string().max(GOAL_MAX_LENGTH, `目標は${GOAL_MAX_LENGTH}文字以内にしてください`),
 })
 
 // 「今日やることリスト」(dayListService.ts)。
@@ -312,11 +297,6 @@ export const dayListAddSchema = z
 export const dayListReorderSchema = z.object({
   date: dateString,
   todoIds: z.array(z.number().int().positive()).max(500),
-})
-
-// 「整理する」は未保存の入力にも効かせたいので、本文を直接受ける。
-export const tidyGoalSchema = z.object({
-  body: z.string().trim().min(1, '整理する目標を入力してください').max(GOAL_MAX_LENGTH),
 })
 
 // Rex の workspace/tab/pane ID。形式は Rex 側の都合で決まるので

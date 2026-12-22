@@ -41,18 +41,6 @@ const MIGRATIONS: readonly string[] = [
     completed_milestone_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
-  `CREATE TABLE IF NOT EXISTS weekly_reports (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    week_start TEXT NOT NULL UNIQUE,
-    week_end TEXT NOT NULL,
-    completed_count INTEGER NOT NULL,
-    milestone_linked_count INTEGER NOT NULL,
-    unplanned_count INTEGER NOT NULL,
-    dispatch_count INTEGER NOT NULL DEFAULT 0,
-    llm_analysis TEXT,
-    llm_error TEXT,
-    generated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`,
   `CREATE TABLE IF NOT EXISTS dispatch_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     -- Nullable + ON DELETE SET NULL: an append-only dispatch log that must
@@ -100,8 +88,7 @@ const MIGRATIONS: readonly string[] = [
   // UNIQUE(todo_id, url) works only because url is stored canonicalized —
   // see pullRequestUrl.ts. state/title/is_draft are a nullable snapshot: a
   // URL registers successfully even when `gh` can't be reached, in which
-  // case fetch_error holds why (same "keep the record, note the failure"
-  // approach as weekly_reports.llm_error).
+  // case fetch_error holds why ("keep the record, note the failure").
   `CREATE TABLE IF NOT EXISTS todo_pull_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     todo_id INTEGER NOT NULL REFERENCES todos(id) ON DELETE CASCADE,
@@ -156,8 +143,6 @@ const MIGRATIONS: readonly string[] = [
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
-  // 週ごとの目標(週次レポート画面の自由入力)。week_start は weekly_reports
-  // と同じ月曜日付だが FK は張らない: 目標はレポートの生成前に書くもの。
   // 同期する Google カレンダー(iCal 非公開 URL)と、取得した ICS のキャッシュ
   // (calendarRepo.ts)。URL は秘密なので API トークン経由では読めない。
   `CREATE TABLE IF NOT EXISTS calendars (
@@ -184,18 +169,12 @@ const MIGRATIONS: readonly string[] = [
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(day, todo_id)
   )`,
-  `CREATE TABLE IF NOT EXISTS weekly_goals (
-    week_start TEXT PRIMARY KEY,
-    body TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`,
 ]
 
 // `backfill` runs once, right after the column is first added, so values
 // that lived in an older column can be carried over (and never re-applied).
 const ADDITIVE_COLUMNS: readonly { table: string; column: string; definition: string; backfill?: string }[] = [
   { table: 'todos', column: 'completed_milestone_id', definition: 'INTEGER' },
-  { table: 'weekly_reports', column: 'llm_error', definition: 'TEXT' },
   { table: 'todos', column: 'description', definition: "TEXT NOT NULL DEFAULT ''" },
   {
     table: 'milestones',

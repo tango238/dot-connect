@@ -27,9 +27,6 @@ let state = {
   // 仕事だから。全件は「すべて」チップに退避している。
   filter: 'recent',
   rex: { connected: false, totalPanes: 0 },
-  // The stored (AI-analysed) weekly report for the displayed week.
-  report: null,
-  reportStatus: 'idle', // 'idle' | 'loading' | 'ready' | 'empty' | 'error' | 'generating'
   // The week currently displayed (YYYY-MM-DD, Monday) and the current week
   // (the latest one that can be shown) — the latter bounds the "→" nav button.
   reportWeekStart: null,

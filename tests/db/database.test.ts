@@ -25,7 +25,6 @@ describe('createDatabase', () => {
     const names = tables.map((t) => t.name)
     expect(names).toContain('milestones')
     expect(names).toContain('todos')
-    expect(names).toContain('weekly_reports')
     expect(names).toContain('dispatch_events')
     expect(names).toContain('prompt_snippets')
     expect(names).toContain('prompt_history')
@@ -36,13 +35,6 @@ describe('createDatabase', () => {
     const db = createDatabase(':memory:')
     const columns = db.query('PRAGMA table_info(todos)').all() as { name: string }[]
     expect(columns.some((c) => c.name === 'completed_milestone_id')).toBe(true)
-    db.close()
-  })
-
-  test('weekly_reports has an llm_error column', () => {
-    const db = createDatabase(':memory:')
-    const columns = db.query('PRAGMA table_info(weekly_reports)').all() as { name: string }[]
-    expect(columns.some((c) => c.name === 'llm_error')).toBe(true)
     db.close()
   })
 

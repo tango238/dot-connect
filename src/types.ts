@@ -179,31 +179,6 @@ export interface Todo {
   readonly comments: readonly TodoComment[]
 }
 
-export interface WeeklyReport {
-  readonly id: number
-  readonly weekStart: string
-  readonly weekEnd: string
-  readonly completedCount: number
-  readonly milestoneLinkedCount: number
-  readonly unplannedCount: number
-  readonly dispatchCount: number
-  readonly llmAnalysis: LlmAnalysis | null
-  readonly llmError: string | null
-  readonly generatedAt: string
-}
-
-export interface WeeklyGoal {
-  readonly weekStart: string
-  readonly body: string
-  readonly updatedAt: string
-}
-
-export interface LlmAnalysis {
-  readonly summary: string
-  readonly warnings: string[]
-  readonly suggestions: string[]
-}
-
 export interface PromptSnippet {
   readonly id: number
   readonly title: string

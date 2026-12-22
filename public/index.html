@@ -103,7 +103,7 @@ nav { display: flex; flex-direction: column; gap: 2px; }
   background: var(--bg-hover); color: var(--text-dim);
   padding: 1px 7px; border-radius: 10px;
 }
-/* 「目標」の横: 今日完了した TODO の数。1 件以上ならアクセント色で目立たせる */
+/* 「記録」の横: 今日完了した TODO の数。1 件以上ならアクセント色で目立たせる */
 .nav-done-today.active { background: var(--accent-dim); color: var(--accent); }
 .nav-btn[aria-current="page"] .nav-done-today.active { background: var(--accent); color: var(--bg); }
 .side-sec { margin-top: 22px; }
@@ -339,10 +339,6 @@ h1 { font-size: 20px; font-weight: 700; }
 .rep-delta.warn { color: var(--working); }
 .rep-sec { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-raise); padding: 20px 22px; margin-bottom: 14px; }
 .rep-sec h2 { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.rep-sec h2 .ai-tag {
-  font-size: 10px; font-weight: 600; font-family: var(--mono);
-  color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 6px;
-}
 .rep-sec p { color: var(--text-dim); font-size: 13.5px; margin-bottom: 10px; }
 .rep-sec p strong { color: var(--text); }
 .rep-sec p:last-child { margin-bottom: 0; }
@@ -355,12 +351,6 @@ h1 { font-size: 20px; font-weight: 700; }
 .rep-week-nav { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .rep-empty { border: 1px dashed var(--border); border-radius: var(--radius); padding: 40px 20px; text-align: center; color: var(--text-dim); }
 .rep-empty p { margin-bottom: 14px; }
-.spinner {
-  width: 14px; height: 14px; border-radius: 50%; display: inline-block;
-  border: 2px solid var(--text-faint); border-top-color: var(--accent);
-  animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- day schedule ---------- */
 /* One day, Google-Calendar style: the due list on top stands in for the
@@ -493,44 +483,8 @@ h1 { font-size: 20px; font-weight: 700; }
   .rep-dash .rep-cards { grid-template-columns: repeat(2, 1fr); }
 }
 
-.rep-goal textarea:not([hidden]) { display: block; }
-.rep-goal textarea { width: 100%; min-height: 192px; resize: vertical; font: inherit; font-size: 13.5px; line-height: 1.55; padding: 10px 12px;
-  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); }
-.rep-goal textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.rep-goal textarea:disabled { opacity: .6; }
 /* Same box as the textarea so swapping between them doesn't move the page. */
-.rep-goal-view { min-height: 192px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--bg);
-  font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; cursor: text; color: var(--text); }
 /* Rendered Markdown inside the goal view. */
-.rep-goal-view h1, .rep-goal-view h2, .rep-goal-view h3, .rep-goal-view h4, .rep-goal-view h5, .rep-goal-view h6 { font-weight: 700; line-height: 1.35; margin: 10px 0 6px; }
-.rep-goal-view > :first-child { margin-top: 0; }
-.rep-goal-view > :last-child { margin-bottom: 0; }
-.rep-goal-view h1 { font-size: 18px; }
-.rep-goal-view h2 { font-size: 16px; }
-.rep-goal-view h3 { font-size: 14.5px; }
-.rep-goal-view h4, .rep-goal-view h5, .rep-goal-view h6 { font-size: 13.5px; color: var(--text-dim); }
-.rep-goal-view p { margin: 0 0 8px; }
-.rep-goal-view ul, .rep-goal-view ol { margin: 0 0 8px; padding-left: 22px; }
-.rep-goal-view ul ul, .rep-goal-view ol ol, .rep-goal-view ul ol, .rep-goal-view ol ul { margin-bottom: 0; }
-.rep-goal-view li { margin: 2px 0; }
-.rep-goal-view li.task { list-style: none; margin-left: -20px; }
-.rep-goal-view li.task input { accent-color: var(--accent); vertical-align: -2px; margin-right: 4px; }
-.rep-goal-view li.task.done { color: var(--text-dim); text-decoration: line-through; }
-.rep-goal-view code { font-family: var(--mono); font-size: 12px; background: var(--bg-hover); padding: 1px 5px; border-radius: 4px; }
-.rep-goal-view pre { background: var(--bg-hover); border-radius: 6px; padding: 10px 12px; margin: 0 0 8px; overflow-x: auto; }
-.rep-goal-view pre code { background: none; padding: 0; white-space: pre; }
-.rep-goal-view blockquote { border-left: 3px solid var(--border); margin: 0 0 8px; padding: 2px 0 2px 12px; color: var(--text-dim); }
-.rep-goal-view hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
-.rep-goal-view a { color: var(--accent); }
-.rep-goal-view strong { font-weight: 700; }
-.rep-goal-view:hover { border-color: var(--accent); }
-.rep-goal-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.rep-goal-view.empty { color: var(--text-faint); }
-.rep-goal-view.busy { opacity: .6; cursor: default; }
-.rep-goal-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-.rep-goal-actions .field-hint { margin: 0 0 0 auto; }
-.rep-goal .ai-tag { margin-left: 4px; }
-.rep-goal #goal-status.dirty { color: var(--working); }
 
 /* ---------- plan timeline ---------- */
 .plan-progress-group { margin-bottom: 16px; }
@@ -933,11 +887,11 @@ h1 { font-size: 20px; font-weight: 700; }
     <div class="logo"><div class="logo-dot"></div><div class="logo-name">dot<span>-</span>connect</div></div>
     <nav aria-label="メイン">
       <button class="nav-btn" data-page="day" aria-current="page" title="スケジュール"><span class="n-ico">◷</span><span class="nav-label">スケジュール</span></button>
-      <button class="nav-btn" data-page="report" title="目標"><span class="n-ico">▤</span><span class="nav-label">目標</span><span class="nav-count nav-done-today" id="count-done-today" aria-label="今日完了した TODO">–</span></button>
-      <div class="running-todos" aria-label="実行中のTODO" hidden></div>
       <button class="nav-btn" data-page="todos" title="TODO"><span class="n-ico">☑</span><span class="nav-label">TODO</span><span class="nav-count" id="count-todos">–</span></button>
       <button class="nav-btn" data-page="plan" title="計画"><span class="n-ico">▦</span><span class="nav-label">計画</span></button>
       <button class="nav-btn" data-page="milestones" title="マイルストーン"><span class="n-ico">◆</span><span class="nav-label">マイルストーン</span><span class="nav-count" id="count-ms">–</span></button>
+      <button class="nav-btn" data-page="report" title="記録"><span class="n-ico">▤</span><span class="nav-label">記録</span><span class="nav-count nav-done-today" id="count-done-today" aria-label="今日完了した TODO">–</span></button>
+      <div class="running-todos" aria-label="実行中のTODO" hidden></div>
     </nav>
     <div class="side-sec">
       <div class="side-label">アクティブなマイルストーン</div>
@@ -1043,31 +997,12 @@ h1 { font-size: 20px; font-weight: 700; }
     </section>
 
     <!-- ============ REPORT ============ -->
-    <section class="page" id="page-report" aria-label="目標">
+    <section class="page" id="page-report" aria-label="記録">
       <div class="page-head">
-        <h1>目標</h1>
+        <h1>記録</h1>
       </div>
-      <p class="page-sub">数値は開くたびにDBから集計(毎日更新)。AIによる振り返りは claude -p が1日1回生成します。</p>
+      <p class="page-sub">完了した TODO の記録。数値は開くたびに DB から集計します。</p>
       <div id="report-content"></div>
-      <!-- The goal form lives outside the re-rendered regions above and
-           below, so state updates (polls, stats refreshes) never wipe what
-           is being typed — report.js only touches it when the week changes
-           or after a save/tidy. -->
-      <section class="rep-sec rep-goal" id="report-goal" hidden aria-label="週の目標">
-        <h2>目標 <span class="rep-sub-tag" id="goal-week"></span><span class="rep-fresh" id="goal-status"></span></h2>
-        <!-- Until it is focused the goal is shown as plain text (goal-view);
-             clicking or tabbing to it swaps in the textarea, and leaving the
-             textarea swaps the text back. -->
-        <div class="rep-goal-view empty" id="goal-view" tabindex="0" role="button" aria-label="週の目標(クリックで編集)"></div>
-        <textarea id="goal-text" rows="8" maxlength="4000" placeholder="この週に達成したいことを Markdown で自由に書く。例:&#10;# 今週の目標&#10;- [ ] 検索リニューアルのPRを出す&#10;- [ ] CIを4分以内にする" aria-label="週の目標(Markdown)" hidden></textarea>
-        <div class="rep-goal-actions">
-          <button class="btn btn-accent" id="goal-save" type="button" disabled>保存</button>
-          <button class="btn" id="goal-tidy" type="button">整理する</button>
-          <button class="btn btn-ghost" id="goal-undo" type="button" hidden>元に戻す</button>
-          <span class="field-hint">Markdown で書けます(# 見出し、- 箇条書き、- [ ] チェック、**太字**)。保存した目標は AI の振り返りにも渡されます。「整理する」は内容を変えずに読みやすく整え、完了済みの TODO は [x] にして保存します。</span>
-        </div>
-      </section>
-      <div id="report-analysis"></div>
     </section>
   </main>
 </div>

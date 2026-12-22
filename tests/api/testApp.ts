@@ -5,8 +5,6 @@ import type { CreatedWorkspace, RexAgentStatus, RexClient, RexSnapshot } from '.
 import type { AppDependencies } from '../../src/api/dependencies'
 import { createApiRoutes } from '../../src/api/routes'
 import { createCalendarSync } from '../../src/services/calendarSync'
-import type { ClaudeRunner } from '../../src/services/claudeRunner'
-import type { LlmAnalysis } from '../../src/types'
 
 export interface FakeRexClient extends RexClient {
   readonly createWorkspaceCalls: unknown[]
@@ -123,14 +121,6 @@ export function createFakeRexClient(): FakeRexClient {
   return client
 }
 
-export function createFakeClaudeRunner(analysis: LlmAnalysis): ClaudeRunner {
-  return {
-    analyze: async () => analysis,
-    // Mirrors what the real tidy does in spirit: same content, neater shape.
-    tidyGoal: async (body) => `整理済み: ${body.trim()}`,
-  }
-}
-
 // Test helper only: gives tests a typed, convenient way to read back the
 // {success, data?, error?} JSON envelope emitted by every route.
 export async function readJson<T = Record<string, any>>(res: Response): Promise<T> {
@@ -179,13 +169,11 @@ export function createRawTestApp(overrides: Partial<AppDependencies> = {}): RawT
   const db = createDatabase(':memory:')
   const rex = createFakeRexClient()
   const exec: ExecFn = async () => ({ stdout: '', stderr: '', exitCode: 0 })
-  const claudeRunner = createFakeClaudeRunner({ summary: 's', warnings: [], suggestions: [] })
 
   const deps: AppDependencies = {
     db,
     dbPath: ':memory:',
     rex,
-    claudeRunner,
     // 既定ではネットワークに出ない(URL を設定したテストだけ fetch を差し込む)。
     calendar: createCalendarSync({ db, fetch: async () => new Response('offline', { status: 503 }) }, { zone: 'Asia/Tokyo' }),
     exec,

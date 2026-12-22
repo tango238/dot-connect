@@ -10,8 +10,8 @@ import * as todoPullRequestRepo from '../../src/db/todoPullRequestRepo'
 import * as todoRepo from '../../src/db/todoRepo'
 import * as workspacePathHistoryRepo from '../../src/db/workspacePathHistoryRepo'
 import * as workspaceRepo from '../../src/db/workspaceRepo'
+import { computeWeeklyStats } from '../../src/services/reportStatsService'
 import * as dispatchEventRepo from '../../src/db/dispatchEventRepo'
-import * as reportService from '../../src/services/reportService'
 
 // These migration/rebuild paths only matter for a database file that already
 // exists on disk in an older shape — :memory: databases are always created
@@ -510,7 +510,7 @@ describe('backfill', () => {
     db.close()
   })
 
-  test('backfills dispatch_events from todos.dispatched_at when the table is empty, and weekly aggregation reflects it', () => {
+  test('backfills dispatch_events from todos.dispatched_at when the table is empty, and weekly stats reflect it', () => {
     createLegacySchema()
     const seed = new Database(dbPath)
     seed.run(
@@ -523,7 +523,7 @@ describe('backfill', () => {
     const db = createDatabase(dbPath)
     expect(dispatchEventRepo.countInRange(db, '2026-07-20', '2026-07-26')).toBe(1)
 
-    const counts = reportService.aggregateWeek(db, '2026-07-20', '2026-07-26')
+    const counts = computeWeeklyStats(db, '2026-07-20', '2026-07-26')
     expect(counts.dispatchCount).toBe(1)
     db.close()
   })

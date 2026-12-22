@@ -299,13 +299,6 @@ fn start_server(app: &AppHandle) -> StartupResult<()> {
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
     let settings = MenuItem::with_id(app, "settings", "設定…", true, Some("CmdOrCtrl+,"))?;
-    let regenerate = MenuItem::with_id(
-        app,
-        "regenerate-report",
-        "週次レポートを再生成",
-        true,
-        None::<&str>,
-    )?;
     let choose_upload_dir = MenuItem::with_id(
         app,
         "choose-upload-dir",
@@ -325,7 +318,6 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             "File" => {
                 submenu.append(&PredefinedMenuItem::separator(app)?)?;
                 submenu.append(&settings)?;
-                submenu.append(&regenerate)?;
                 submenu.append(&choose_upload_dir)?;
                 in_file = true;
             }
@@ -343,7 +335,6 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mut orphans: Vec<&dyn IsMenuItem<Wry>> = Vec::new();
     if !in_file {
         orphans.push(&settings);
-        orphans.push(&regenerate);
         orphans.push(&choose_upload_dir);
     }
     if !in_view {
@@ -418,7 +409,6 @@ pub fn run() {
             // 投げさせないため。
             let script = match event.id().as_ref() {
                 "settings" => "window.__dotConnect?.openSettings?.()",
-                "regenerate-report" => "window.__dotConnect?.regenerateWeeklyReport?.()",
                 "reload" => "location.reload()",
                 _ => return,
             };

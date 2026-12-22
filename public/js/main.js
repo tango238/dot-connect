@@ -9,7 +9,7 @@ import { isSidebarCollapsed, persistSidebarCollapsed } from './lib/sidebarState.
 import { runningTodos } from './lib/runningTodos.js'
 import { hasOpenMilestoneForm, initMilestones, renderMilestones, renderSideMilestones } from './milestones.js'
 import { initPromptDialog } from './promptDialog.js'
-import { ensureReportLoaded, initReport, regenerateLatestReport, renderReport, scheduleReportStatsRefresh } from './report.js'
+import { ensureReportLoaded, initReport, renderReport, scheduleReportStatsRefresh } from './report.js'
 import { initDay, renderDay } from './day.js'
 import { initPlan, renderPlan } from './plan.js'
 import { initAutoRun } from './autoRun.js'
@@ -48,7 +48,7 @@ function renderSidebar() {
   const { todos, milestones, rex } = getState()
   $('#count-todos').textContent = todos.filter((t) => t.status !== 'done').length
   $('#count-ms').textContent = milestones.filter((m) => m.status !== 'done').length
-  // 「目標」の横に今日完了した TODO の数(見ている人のローカル日付で数える)
+  // 「記録」の横に今日完了した TODO の数(見ている人のローカル日付で数える)
   const done = doneTodayBadge(completedTodayCount(todos, todayIso()))
   const doneEl = $('#count-done-today')
   doneEl.textContent = done.text
@@ -223,7 +223,6 @@ async function bootstrap() {
 // 取りこぼさないようにするため。
 window.__dotConnect = {
   openSettings: () => openSettingsDialog(),
-  regenerateWeeklyReport: () => void regenerateLatestReport(),
   // 「アップロード先フォルダを選択…」で選ばれたパスが渡ってくる。設定
   // ダイアログが開いていなくても保存できる(開いていれば描画も追従する)。
   setUploadDir: (path) => void applyUploadDir(path),

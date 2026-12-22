@@ -3,9 +3,8 @@ import * as dispatchEventRepo from '../db/dispatchEventRepo'
 import { addDaysLocal } from './localDate'
 import { PRIORITY_MAX, PRIORITY_MIN } from './priority'
 
-// 週次レポートの「数値」部分。保存せず毎回 DB から集計するので、画面を開く
-// たび・TODO が動くたびに最新になる(保存されるのは LLM 分析だけ —
-// reportService.ts)。日付の比較はすべてローカル暦(date(x, 'localtime'))。
+// 記録ページの数値。保存せず毎回 DB から集計するので、画面を開くたび・TODO が
+// 動くたびに最新になる。日付の比較はすべてローカル暦(date(x, 'localtime'))。
 
 export interface DailyStat {
   readonly date: string

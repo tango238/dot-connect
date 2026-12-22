@@ -4,7 +4,6 @@ import type { ExecFn } from '../rex/exec'
 import type { RexClient } from '../rex/rexClient'
 import type { CalendarSync } from '../services/calendarSync'
 import type { Capabilities } from '../services/capabilitiesService'
-import type { ClaudeRunner } from '../services/claudeRunner'
 
 export interface AppDependencies {
   readonly db: Database
@@ -14,7 +13,6 @@ export interface AppDependencies {
   readonly dbPath: string
   readonly rex: RexClient
   readonly rexCompatibility?: RexCompatibilityMonitor
-  readonly claudeRunner: ClaudeRunner
   // Google カレンダー(iCal 非公開 URL)の取得と予定のキャッシュ。ルートと
   // server.ts の定期取得が同じインスタンスを見る必要があるのでここに置く。
   readonly calendar: CalendarSync
