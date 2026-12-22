@@ -12,7 +12,6 @@ import { initPromptDialog } from './promptDialog.js'
 import { ensureReportLoaded, initReport, regenerateLatestReport, renderReport, scheduleReportStatsRefresh } from './report.js'
 import { initDay, renderDay } from './day.js'
 import { initPlan, renderPlan } from './plan.js'
-import { initPomodoro, refreshPomodoroLabel } from './pomodoro.js'
 import { initAutoRun } from './autoRun.js'
 import { applyUploadDir, initSettingsDialog, openSettingsDialog } from './settingsDialog.js'
 import { initWeekQueue } from './weekQueue.js'
@@ -66,7 +65,6 @@ function renderSidebar() {
   $('#rex-status').title = `Rex ${rex.connected ? '接続中' : '未接続'} / ${count}件を管理中`
   renderWipMeter(count)
   renderSideMilestones()
-  refreshPomodoroLabel()
 }
 
 // Hidden entirely while the WIP limit is disabled (the default). Two copies
@@ -195,7 +193,6 @@ async function bootstrap() {
   initLabelManager()
   initWorkspaceManager()
   initIssueImportDialog()
-  initPomodoro({ onOpenTodo: openTodoDetail })
   $all('.wip-todos').forEach((el) =>
     el.addEventListener('click', (ev) => {
       const btn = ev.target.closest('[data-action="open-todo-detail"]')

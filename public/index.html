@@ -140,73 +140,8 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar-collapsed .rex-status { display: flex; justify-content: center; padding: 10px 6px; }
 .sidebar-collapsed .rex-status .hs-row + .hs-row { margin-top: 0; }
 
-/* ---------- pomodoro timer (sidebar) ---------- */
-/* One-shot focus timer above the TODO nav item. Big blocky digits in the
-   "working" yellow; the 10-cell bar fills as time elapses. Stays on system
-   mono fonts (no webfont) like the rest of the UI. */
-.pomo {
-  margin: 6px 2px 8px; padding: 10px 10px 10px; border: 1px solid var(--border);
-  border-radius: var(--radius); background: var(--bg); display: flex; flex-direction: column; align-items: center; gap: 6px;
-}
-.pomo-head { display: flex; justify-content: center; max-width: 100%; }
-.pomo-label {
-  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--working);
-  border: 1px solid rgba(227,179,65,.55); outline: 1px solid rgba(227,179,65,.25); outline-offset: 2px;
-  padding: 1px 8px; background: none; max-width: 100%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.pomo-label-link { cursor: pointer; letter-spacing: .04em; }
-.pomo-label-link:hover { background: rgba(227,179,65,.12); }
-.pomo-label-link:focus-visible { outline: 2px solid var(--accent); }
-.pomo-time {
-  font-family: var(--mono); font-weight: 800; font-size: 38px; line-height: 1.1;
-  color: var(--working); letter-spacing: .04em; font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 10px rgba(227,179,65,.25);
-}
-.pomo[data-status="paused"] .pomo-time { opacity: .6; }
-.pomo[data-status="finished"] .pomo-time { animation: pulse 1.4s infinite; }
-.pomo-sub { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-top: -4px; }
-#pomo-bar-wrap { width: 100%; }
-.pomo-bar { display: grid; grid-template-columns: repeat(10, 1fr); width: 100%; border: 1px solid rgba(227,179,65,.4); }
-.pomo-bar i { height: 12px; border-left: 1px solid rgba(227,179,65,.25); }
-.pomo-bar i:first-child { border-left: none; }
-.pomo-bar i.on { background: rgba(227,179,65,.6); }
-.pomo-controls, .pomo-setup { display: flex; gap: 4px; width: 100%; }
-.pomo-btn {
-  flex: 1; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
-  padding: 4px 2px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--bg-raise); color: var(--text);
-}
-.pomo-btn:hover { background: var(--bg-hover); }
-.pomo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pomo-setup { align-items: center; }
-.pomo-setup input {
-  width: 52px; font: inherit; font-family: var(--mono); font-size: 12px; text-align: right;
-  background: var(--bg-raise); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px;
-}
-.pomo-setup input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pomo-unit { font-size: 11px; color: var(--text-dim); }
-.pomo-volume { display: flex; align-items: center; gap: 6px; width: 100%; }
-.pomo-mute {
-  font: inherit; font-size: 12px; line-height: 1; cursor: pointer; padding: 2px 4px;
-  background: none; border: 1px solid transparent; border-radius: 6px;
-}
-.pomo-mute:hover { background: var(--bg-hover); }
-.pomo-mute:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pomo-volume input[type="range"] { flex: 1; min-width: 0; accent-color: var(--working); cursor: pointer; }
-.pomo-volume-value { font-family: var(--mono); font-size: 11px; color: var(--text-dim); width: 4ch; text-align: right; }
-/* Collapsed rail: just the remaining time, and only while a timer exists. */
-.sidebar-collapsed .pomo { padding: 6px 2px; margin: 4px 0; width: 100%; }
-.sidebar-collapsed .pomo[data-status="idle"],
-.sidebar-collapsed .pomo-head,
-.sidebar-collapsed .pomo-sub,
-.sidebar-collapsed .pomo-bar,
-.sidebar-collapsed .pomo-controls,
-.sidebar-collapsed .pomo-setup,
-.sidebar-collapsed .pomo-volume { display: none; }
-.sidebar-collapsed .pomo-time { font-size: 12px; text-shadow: none; }
 /* ---------- WIP limit meter (sidebar) ---------- */
-/* Memory-style meter under the pomodoro: one ■/□ per slot, then count/limit.
+/* Memory-style meter: one ■/□ per slot, then count/limit.
    Only rendered while the WIP limit is enabled in settings. Up to 30 cells,
    so the glyphs shrink and wrap rather than widening the sidebar. */
 .wip {
@@ -243,15 +178,6 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar-collapsed .sidebar .wip-cells { display: none; }
 .sidebar-collapsed .sidebar .wip-todos { display: none; }
 .sidebar-collapsed .sidebar .wip-label { font-size: 10.5px; }
-/* ---------- pomodoro panel (TODO detail) ---------- */
-.pomo-start-row { display: flex; align-items: center; gap: 8px; padding: 4px; }
-.pomo-start-row input {
-  width: 64px; font: inherit; font-family: var(--mono); font-size: 13px; text-align: right;
-  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
-}
-.pomo-start-row input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pomo-running-note { font-size: 12.5px; color: var(--working); padding: 4px; }
-
 /* ---------- TODO due date badge ---------- */
 .due-badge { font-size: 10.5px; font-weight: 700; font-family: var(--mono); padding: 1px 7px; border-radius: 8px; letter-spacing: .02em; }
 .due-badge.due-overdue { background: rgba(248,81,73,.16); color: var(--blocked); border: 1px solid rgba(248,81,73,.4); }
@@ -898,9 +824,7 @@ h1 { font-size: 20px; font-weight: 700; }
 .detail-panel > summary > span::before { content: '▸'; display: inline-block; width: 12px; }
 .detail-panel[open] > summary > span::before { content: '▾'; }
 .detail-panel:not([open]) > summary { padding-bottom: 2px; }
-/* The ポモドーロ control sits at the right end of the footer. */
 #todo-detail-dialog .modal-footer { align-items: center; flex-wrap: wrap; }
-.modal-footer .detail-pomo { margin-left: auto; padding: 0; }
 
 .todo-title[role="button"] { cursor: pointer; }
 .ms-todo-title[role="button"] { cursor: pointer; }
@@ -994,7 +918,7 @@ h1 { font-size: 20px; font-weight: 700; }
   .logo { padding: 0 8px 0 0; }
   nav { flex-direction: row; }
   .nav-btn { padding: 6px 10px; white-space: nowrap; }
-  .side-sec, .rex-status, .pomo, .wip, .wip-todos { display: none; }
+  .side-sec, .rex-status, .wip, .wip-todos { display: none; }
   .wip-inline:not([hidden]) { display: flex; }
   .wip-todos-inline:not([hidden]) { display: flex; }
   .page { padding: 18px 14px 48px; }
@@ -1019,7 +943,6 @@ h1 { font-size: 20px; font-weight: 700; }
     <div class="logo"><div class="logo-dot"></div><div class="logo-name">dot<span>-</span>connect</div></div>
     <nav aria-label="メイン">
       <button class="nav-btn" data-page="report" aria-current="page" title="目標"><span class="n-ico">▤</span><span class="nav-label">目標</span><span class="nav-count nav-done-today" id="count-done-today" aria-label="今日完了した TODO">–</span></button>
-      <div class="pomo" id="pomodoro" data-status="idle" aria-label="ポモドーロタイマー" role="group"></div>
       <div class="wip" id="wip-meter" role="meter" aria-label="WIP" aria-valuemin="0" hidden><span class="wip-cells" id="wip-cells"></span><span class="wip-label" id="wip-label"></span></div>
       <div class="wip-todos" id="wip-todos" aria-label="WIP中のTODO" hidden></div>
       <button class="nav-btn" data-page="todos" title="TODO"><span class="n-ico">☑</span><span class="nav-label">TODO</span><span class="nav-count" id="count-todos">–</span></button>

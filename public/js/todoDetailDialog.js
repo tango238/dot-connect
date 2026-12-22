@@ -24,7 +24,6 @@ import { commentDraftError, isCommentSubmitShortcut, normalizeCommentBody } from
 import { buildModelEditPatch } from './lib/modelPatch.js'
 import { buildSchedulePatch, scheduleFields } from './lib/schedule.js'
 import { resolveModelSelectValue } from './lib/modelOptions.js'
-import { DEFAULT_MINUTES, MAX_MINUTES, formatRemaining, isActive, remainingMs } from './lib/pomodoro.js'
 import { DETAIL_GROUPS, detailRows, formatDateTime } from './lib/todoDetail.js'
 import { DISPATCH_MODE_OPTIONS, dispatchModeLabel, dispatchModeNote } from './lib/dispatchMode.js'
 import { todoFormFieldIds, todoFormFieldsHtml } from './lib/todoFormFields.js'
@@ -33,7 +32,6 @@ import {
   buildAdditionalWorkspacePathsEditPatch,
   buildWorkspacePathEditPatch,
 } from './lib/workspacePathPatch.js'
-import { currentPomodoro, onPomodoroChange, startPomodoro } from './pomodoro.js'
 import { isSettingsDialogOpen } from './settingsDialog.js'
 import { getState, subscribe } from './state.js'
 import { priorityLevel } from './lib/priority.js'
@@ -46,7 +44,7 @@ const DUE_INPUT_ID = 'detail-due-input'
 const DISPATCH_MODE_ID = 'detail-dispatch-mode'
 // Fields whose focus pauses poll-driven re-renders of this dialog — see the
 // subscribe() call in initTodoDetailDialog.
-const TYPING_FIELD_IDS = new Set(['pr-url-input', 'comment-body-input', 'pomodoro-minutes-input', DUE_INPUT_ID, DISPATCH_MODE_ID])
+const TYPING_FIELD_IDS = new Set(['pr-url-input', 'comment-body-input', DUE_INPUT_ID, DISPATCH_MODE_ID])
 // Text in the "add a PR URL" field. Held here rather than read off the DOM
 // at submit time because a background poll can re-render the dialog (and
 // rebuild the input) while the user is mid-typing.
@@ -60,8 +58,6 @@ let selectedFile = null
 // The 作業ログ draft, held here for the same reason as pullRequestUrlValue: a
 // background poll can rebuild the <textarea> while the user is mid-sentence.
 let commentDraft = ''
-// The ポモドーロ minutes field, held here for the same reason.
-let pomodoroMinutesValue = String(DEFAULT_MINUTES)
 // The edit form's values while the TODO is being edited, null otherwise. Held
 // here for the same reason as the drafts above: a re-render rebuilds the form.
 let editDraft = null
@@ -398,43 +394,6 @@ function commentsBlock(todo) {
   </div>`
 }
 
-// Starts the sidebar timer tied to this TODO. Lives in the footer next to
-// 編集/完了 — it is an action, not a record, so it does not get a panel of
-// its own. While that timer is this TODO's, the control says so instead of
-// offering a second start; a timer for another TODO (or a free one) can be
-// replaced, behind a two-step confirm.
-function pomodoroControl(todo) {
-  const timer = currentPomodoro()
-  const mine = isActive(timer) && timer.todoId === todo.id
-  if (mine) {
-    const paused = timer.status === 'paused' ? '・一時停止中' : ''
-    return `<span class="pomo-running-note detail-pomo" title="操作は左メニューから">🍅 残り ${formatRemaining(remainingMs(timer, Date.now()))}${paused}</span>`
-  }
-  return `<div class="pomo-start-row detail-pomo">
-    <input id="pomodoro-minutes-input" type="number" min="1" max="${MAX_MINUTES}" step="1" value="${escapeHtml(pomodoroMinutesValue)}" aria-label="ポモドーロの分数">
-    <span class="pomo-unit">分</span>
-    <button type="button" class="btn" data-action="start-pomodoro">🍅 開始</button>
-  </div>`
-}
-
-function startTodoPomodoro(btn) {
-  const todo = currentTodo()
-  if (!todo) return
-  const run = () => {
-    try {
-      startPomodoro({ minutes: pomodoroMinutesValue, todoId: todo.id, todoTitle: todo.title })
-      toast(`🍅 ポモドーロを開始しました: ${escapeHtml(todo.title)}`)
-    } catch (err) {
-      toastError(err.message)
-    }
-  }
-  if (isActive(currentPomodoro())) {
-    twoStepConfirm(btn, run, { armedText: 'タイマーを置き換える？', restoreText: '🍅 開始' })
-  } else {
-    run()
-  }
-}
-
 function completeButtonHtml(todo) {
   const label = todo.status === 'done' ? '未完了に戻す' : '完了にする'
   return `<button type="button" class="btn btn-accent" data-action="toggle-todo-complete">${label}</button>`
@@ -467,7 +426,6 @@ function renderDialog() {
       ${editDraft ? '' : '<button type="button" class="btn" data-action="edit-todo">編集</button>'}
       ${completeButtonHtml(todo)}
       <button type="button" class="btn btn-ghost" data-action="close-todo-detail">閉じる</button>
-      ${pomodoroControl(todo)}
     </div>`
 }
 
@@ -481,7 +439,6 @@ export function openTodoDetail(todoId) {
   pullRequestUrlValue = ''
   selectedFile = null
   commentDraft = ''
-  pomodoroMinutesValue = String(DEFAULT_MINUTES)
   editDraft = null
   busy = false
   renderDialog()
@@ -667,8 +624,6 @@ function handleDialogClick(ev) {
     // Two-step, like PR removal: this one also deletes the stored file, so
     // the more destructive action must not be the easier one to trigger.
     twoStepConfirm(btn, () => deleteAttachment(id))
-  } else if (action === 'start-pomodoro') {
-    startTodoPomodoro(btn)
   } else if (action === 'add-comment') {
     addComment()
   } else if (action === 'delete-comment') {
@@ -697,7 +652,6 @@ export function initTodoDetailDialog() {
   $('#todo-detail-dialog').addEventListener('input', (ev) => {
     if (ev.target.id === 'pr-url-input') pullRequestUrlValue = ev.target.value
     if (ev.target.id === 'comment-body-input') commentDraft = ev.target.value
-    if (ev.target.id === 'pomodoro-minutes-input') pomodoroMinutesValue = ev.target.value
     const editKey = EDIT_FIELDS[ev.target.id]
     if (editKey && editDraft) editDraft[editKey] = ev.target.value
   })
@@ -745,11 +699,6 @@ export function initTodoDetailDialog() {
       ev.preventDefault()
       addComment()
     }
-    if (ev.key === 'Enter' && ev.target.id === 'pomodoro-minutes-input') {
-      ev.preventDefault()
-      const startBtn = $('[data-action="start-pomodoro"]')
-      if (startBtn) startTodoPomodoro(startBtn)
-    }
   })
   // Escape belongs to whichever modal is on top: settings can be opened
   // (⌘,) over this dialog, so it must not close underneath it.
@@ -774,10 +723,5 @@ export function initTodoDetailDialog() {
   subscribe(() => {
     const focusedId = document.activeElement?.id
     if (isOpen() && !TYPING_FIELD_IDS.has(focusedId) && !(focusedId in EDIT_FIELDS)) renderDialog()
-  })
-  // Starting, pausing or finishing the timer flips this dialog's ポモドーロ
-  // panel between "start" and "running", so it follows those too.
-  onPomodoroChange(() => {
-    if (isOpen()) renderDialog()
   })
 }
