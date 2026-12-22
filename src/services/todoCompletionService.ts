@@ -26,7 +26,7 @@ const CLOSABLE_STATUSES: readonly RexAgentStatus[] = ['idle', 'done']
 // 後片付けの対象になりうるペインを返す。null なら何もしない。判定と値の
 // 取り出しを1つにしているのは、呼び出し側で非nullアサーションを書かずに
 // 済ませるため。ここを通っても閉じるとは限らない(実状態の確認が本番)。
-function sessionToClose(before: Todo): { workspaceId: string; paneId: string } | null {
+function sessionToClose(before: Todo): { workspaceId: string; tabId?: string; paneId: string } | null {
   // 既に done のTODOへの再completeでは何もしない。complete() は working を
   // 'idle' に書き換えるので、2回目には「元は走っていた」が保存値から判別
   // できない —— ✔ のダブルクリックやMCPの二重呼び出しで、走っているClaudeを
@@ -37,7 +37,7 @@ function sessionToClose(before: Todo): { workspaceId: string; paneId: string } |
   if (before.herdrWorkspaceId === null || before.herdrPaneId === null) {
     return null
   }
-  return { workspaceId: before.herdrWorkspaceId, paneId: before.herdrPaneId }
+  return { workspaceId: before.herdrWorkspaceId, tabId: before.herdrTabId ?? undefined, paneId: before.herdrPaneId }
 }
 
 // 保存された session_state は statusSync が最後に回ったときのスナップショット
@@ -94,14 +94,14 @@ export async function completeTodo(
     return afterCleanup
   }
 
-  const { workspaceId, paneId } = session
+  const { workspaceId, tabId, paneId } = session
   const live = await liveStatusOf(rex, paneId, todoId)
   if (live === undefined || !CLOSABLE_STATUSES.includes(live)) {
     return afterCleanup
   }
 
   try {
-    await rex.closeWorkspace(workspaceId)
+    await rex.closeWorkspace(workspaceId, tabId)
   } catch (err) {
     // Rex が落ちている、あるいは既に手で閉じられている。完了そのものを
     // 失敗させるのは筋が悪いので、紐付けは残したまま完了を返す。

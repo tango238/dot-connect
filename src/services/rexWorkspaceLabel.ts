@@ -1,3 +1,6 @@
+import type { Database } from 'bun:sqlite'
+import * as milestoneRepo from '../db/milestoneRepo'
+
 // Rex のワークスペースにつける名前。
 //
 // 以前は `dc-<id>` だったが、Rex の一覧では手で作ったワークスペース(こちらは
@@ -106,4 +109,20 @@ export function rexWorkspaceLabel(todo: { readonly id: number; readonly title: s
     return `#${todo.id}`
   }
   return `#${todo.id} ${truncateToColumns(title, LABEL_TITLE_COLUMNS)}`
+}
+
+/**
+ * マイルストーンに入っている TODO は、マイルストーンごとの1つのセッションに
+ * タブで並べる。key は番号なので、タイトルを変えても同じセッションに入る。
+ */
+export function milestoneGroup(
+  db: Database,
+  todo: { readonly milestoneId: number | null }
+): { key: string; label: string } | undefined {
+  if (todo.milestoneId === null) return undefined
+  const milestone = milestoneRepo.getById(db, todo.milestoneId)
+  if (milestone === null) return undefined
+  const key = `MS#${milestone.id} `
+  const title = sanitizeTitle(milestone.title)
+  return { key, label: `${key}${truncateToColumns(title, LABEL_TITLE_COLUMNS)}` }
 }

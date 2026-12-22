@@ -26,6 +26,7 @@ describe('dispatch through the Rex CLI', () => {
     const client = createRexClient(async (cmd) => {
       calls.push(cmd)
       if (cmd[1] === 'new') return ok(CREATED)
+      if (cmd[1] === 'window' && cmd[2] === 'ls') return ok({ windows: [{ window_id: 'window:8' }] })
       if (cmd[1] === 'do') {
         if (pasted && outcome === 'read-error') throw new Error('snapshot unavailable')
         return ok(snapshot('claude', pasted && outcome === 'working' ? 'working' : 'idle'))

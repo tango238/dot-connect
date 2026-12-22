@@ -1,3 +1,4 @@
+import type { CreateWorkspaceParams } from '../rex/rexClient'
 import type { Database } from 'bun:sqlite'
 import { statSync } from 'node:fs'
 import { assertPromptTextSupported, splitSlashCommand } from '../rex/promptArgs'
@@ -11,7 +12,7 @@ import { logger } from '../logger'
 import type { Todo } from '../types'
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
 import { prepareDispatchWorktree, type DispatchWorktree, type WorktreeOptions } from './gitWorktree'
-import { rexWorkspaceLabel } from './rexWorkspaceLabel'
+import { milestoneGroup, rexWorkspaceLabel } from './rexWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
 import { hasPotetoMode, withPotetoMode } from './pstackSkill'
 
@@ -405,16 +406,17 @@ export async function rollbackDispatch(
   db: Database,
   rex: RexClient,
   todoId: number,
-  workspaceId: string,
+  workspace: CreatedWorkspace,
   cause: unknown
 ): Promise<void> {
+  const { workspaceId, tabId } = workspace
   logger.warn('Rolling back dispatch after failure', {
     todoId,
     workspaceId,
     message: cause instanceof Error ? cause.message : String(cause),
   })
   try {
-    await rex.closeWorkspace(workspaceId)
+    await rex.closeWorkspace(workspaceId, tabId)
   } catch (closeErr) {
     logger.error('Failed to roll back rex workspace after a failed dispatch', {
       todoId,
@@ -429,10 +431,11 @@ export async function createLoggedWorkspace(
   rex: RexClient,
   todoId: number,
   label: string,
-  cwd: string
+  cwd: string,
+  group?: CreateWorkspaceParams['group']
 ): Promise<CreatedWorkspace> {
   logger.info('Creating rex workspace for dispatch', { todoId, label, cwd })
-  const workspace = await rex.createWorkspace({ cwd, label })
+  const workspace = await rex.createWorkspace({ cwd, label, group })
   logger.info('Created rex workspace', {
     todoId,
     workspaceId: workspace.workspaceId,
@@ -598,7 +601,7 @@ async function dispatchTodoOnce(
       finalPrompt = withDirectoryMap(taskPrompt, originals, directories.cwds)
       assertTaskPromptSendable(finalPrompt)
     }
-    workspace = await createLoggedWorkspace(rex, todoId, rexWorkspaceLabel(todo), cwd)
+    workspace = await createLoggedWorkspace(rex, todoId, rexWorkspaceLabel(todo), cwd, milestoneGroup(db, todo))
   } catch (err) {
     await directories.discard()
     throw err
@@ -630,7 +633,7 @@ async function dispatchTodoOnce(
       { ...options, typeSlashCommand: model !== CODEX_MODEL }
     )
   } catch (err) {
-    await rollbackDispatch(db, rex, todoId, workspace.workspaceId, err)
+    await rollbackDispatch(db, rex, todoId, workspace, err)
     await directories.discard()
     throw err
   }

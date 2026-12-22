@@ -10,6 +10,7 @@
 // ガードがそのまま効くようにするため。一方で作業そのものではないので、
 // dispatch_events / prompt_history / workspace_path_history には残さない。
 
+import type { CreatedWorkspace } from '../rex/rexClient'
 import type { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -31,7 +32,7 @@ import {
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
 import grillInstructions from './grillInstructions.md' with { type: 'text' }
 import { parseGrilledResult } from './grillResult'
-import { rexWorkspaceLabel } from './rexWorkspaceLabel'
+import { milestoneGroup, rexWorkspaceLabel } from './rexWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
 
 export const GRILL_DIR_NAME = 'grill'
@@ -174,15 +175,16 @@ async function startGrillOnce(
   }
   prepareGrillDir(dir, todo)
 
-  let workspaceId: string | null = null
+  let opened: CreatedWorkspace | null = null
   try {
     const workspace = await createLoggedWorkspace(
       rex,
       todoId,
       rexWorkspaceLabel({ id: todoId, title: `Grill ${todo.title}` }),
-      dir
+      dir,
+      milestoneGroup(db, todo)
     )
-    workspaceId = workspace.workspaceId
+    opened = workspace
     todoRepo.markDispatched(db, todoId, {
       herdrWorkspaceId: workspace.workspaceId,
       herdrTabId: workspace.tabId,
@@ -205,8 +207,8 @@ async function startGrillOnce(
     }
     return { ...started, promptDelivered }
   } catch (err) {
-    if (workspaceId !== null) {
-      await rollbackDispatch(db, rex, todoId, workspaceId, err)
+    if (opened !== null) {
+      await rollbackDispatch(db, rex, todoId, opened, err)
     }
     removeGrillDir(dir, todoId)
     todoRepo.setGrillDir(db, todoId, null)
@@ -258,7 +260,7 @@ async function paneAlive(rex: RexClient, paneId: string | null, todoId: number):
 async function closeGrillSession(db: Database, rex: RexClient, todo: Todo): Promise<void> {
   if (todo.herdrWorkspaceId !== null) {
     try {
-      await rex.closeWorkspace(todo.herdrWorkspaceId)
+      await rex.closeWorkspace(todo.herdrWorkspaceId, todo.herdrTabId ?? undefined)
     } catch (err) {
       // 反映自体は済んでいるので失敗にはしない。残ったワークスペースは
       // dot-connect の管理から外れるので、ユーザーが Rex 側で閉じる。

@@ -172,3 +172,46 @@ test('closeWorkspace ends the session', async () => {
   await client.closeWorkspace(SESSION)
   expect(calls).toEqual([['/bin/rex', 'kill', SESSION]])
 })
+
+describe('milestone sessions', () => {
+  const GROUP = { key: 'MS#7 ', label: 'MS#7 x' }
+
+  test('同じマイルストーンのセッションがあればタブを足す(表示は切り替えない)', async () => {
+    const { client, calls } = recorder((cmd) =>
+      cmd[1] === 'ls'
+        ? ok(JSON.stringify({ sessions: [{ session_id: 'session:other', label: 'MS#70 y' }, { session_id: SESSION, label: 'MS#7 古い名前' }] }))
+        : ok(JSON.stringify({ window_id: WINDOW, block_ids: [BLOCK] }))
+    )
+    expect(await client.createWorkspace({ cwd: '/w', label: '#1 a', group: GROUP })).toEqual({ workspaceId: SESSION, tabId: WINDOW, paneId: BLOCK })
+    expect(calls[1]).toEqual(['/bin/rex', 'window', 'new', '#1 a', '-s', SESSION, '--cwd', '/w', '--focus=false', '--json'])
+  })
+
+  test('無ければマイルストーンのセッションを作り、最初のタブに TODO の名前を付ける', async () => {
+    const { client, calls } = recorder((cmd) =>
+      cmd[1] === 'ls'
+        ? ok('{"sessions":[]}')
+        : ok(JSON.stringify({ session_id: SESSION, initial_windows: [{ window_id: WINDOW, block_ids: [BLOCK] }] }))
+    )
+    await client.createWorkspace({ cwd: '/w', label: '#1 a', group: GROUP })
+    expect(calls[1]).toEqual(['/bin/rex', 'new', 'MS#7 x', '--cwd', '/w', '--window', '#1 a', '--json'])
+  })
+
+  const windows = (...ids: string[]) => (cmd: string[]) =>
+    cmd[2] === 'ls' ? ok(JSON.stringify({ windows: ids.map((window_id) => ({ window_id })) })) : ok()
+
+  test('ほかのタブがあれば、そのタブだけを閉じる', async () => {
+    const { client, calls } = recorder(windows(WINDOW, 'window:other'))
+    await client.closeWorkspace(SESSION, WINDOW)
+    expect(calls[1]).toEqual(['/bin/rex', 'window', 'close', WINDOW, '-s', SESSION])
+    expect(calls).toHaveLength(2)
+  })
+
+  test('最後のタブならセッションごと閉じ、対象のタブが無ければ何も閉じない', async () => {
+    const last = recorder(windows(WINDOW))
+    await last.client.closeWorkspace(SESSION, WINDOW)
+    expect(last.calls[1]).toEqual(['/bin/rex', 'kill', SESSION])
+    const gone = recorder(windows('window:other'))
+    await gone.client.closeWorkspace(SESSION, WINDOW)
+    expect(gone.calls).toHaveLength(1)
+  })
+})

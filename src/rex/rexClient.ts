@@ -28,6 +28,9 @@ export interface RexSnapshot {
 export interface CreateWorkspaceParams {
   readonly cwd: string
   readonly label: string
+  /** 指定すると、key で始まるラベルのセッションにタブを足す。無ければ label の
+   * セッションを作る。 */
+  readonly group?: { readonly key: string; readonly label: string }
 }
 
 export interface CreatedWorkspace {
@@ -53,7 +56,8 @@ export interface RexClient {
   readPane(paneId: string): Promise<string>
   // Rex.app を前に出し、そのセッションのタブを表示する。
   focusSession(target: Pick<CreatedWorkspace, 'workspaceId' | 'tabId'>): Promise<void>
-  closeWorkspace(workspaceId: string): Promise<void>
+  // tabId を渡すと、ほかのタブがあるセッションではそのタブだけを閉じる。
+  closeWorkspace(workspaceId: string, tabId?: string): Promise<void>
 }
 
 export interface RexClientOptions {
@@ -174,6 +178,37 @@ export function createRexClient(exec: ExecFn, rexBin: string, options: RexClient
     return clients?.find((c) => c.info?.kind === 'app' && c.info.platform === 'macos')?.client_id ?? null
   }
 
+  // 同じグループの投入が重なっても、セッションを2つ作らないように直列にする。
+  let groupQueue: Promise<unknown> = Promise.resolve()
+
+  async function createSession(label: string, cwd: string, tabLabel?: string): Promise<CreatedWorkspace> {
+    const created = await runJson<{
+      session_id?: string
+      initial_windows?: { window_id: string; block_ids: string[] }[]
+    }>(['new', label, '--cwd', cwd, ...(tabLabel === undefined ? [] : ['--window', tabLabel]), '--json'])
+    const window = created.initial_windows?.[0]
+    const paneId = window?.block_ids[0]
+    if (!created.session_id || !window || !paneId) throw new RexCommandError('rex new returned no session')
+    return { workspaceId: created.session_id, tabId: window.window_id, paneId }
+  }
+
+  async function createInGroup(
+    group: NonNullable<CreateWorkspaceParams['group']>,
+    label: string,
+    cwd: string
+  ): Promise<CreatedWorkspace> {
+    const { sessions } = await runJson<{ sessions?: { session_id: string; label?: string }[] }>(['ls', '--json'])
+    const found = sessions?.find((s) => s.label?.startsWith(group.key))
+    if (!found) return createSession(group.label, cwd, label)
+    const created = await runJson<{ window_id?: string; block_ids?: string[] }>([
+      // --focus=false: いま見ているタブを勝手に切り替えない。
+      'window', 'new', label, '-s', found.session_id, '--cwd', cwd, '--focus=false', '--json',
+    ])
+    const paneId = created.block_ids?.[0]
+    if (!created.window_id || !paneId) throw new RexCommandError('rex window new returned no window')
+    return { workspaceId: found.session_id, tabId: created.window_id, paneId }
+  }
+
   return {
     assertDispatchCompatible: options.assertDispatchCompatible,
 
@@ -193,15 +228,11 @@ export function createRexClient(exec: ExecFn, rexBin: string, options: RexClient
       }
     },
 
-    async createWorkspace({ cwd, label }) {
-      const created = await runJson<{
-        session_id?: string
-        initial_windows?: { window_id: string; block_ids: string[] }[]
-      }>(['new', label, '--cwd', cwd, '--json'])
-      const window = created.initial_windows?.[0]
-      const paneId = window?.block_ids[0]
-      if (!created.session_id || !window || !paneId) throw new RexCommandError('rex new returned no session')
-      return { workspaceId: created.session_id, tabId: window.window_id, paneId }
+    async createWorkspace({ cwd, label, group }) {
+      if (group === undefined) return createSession(label, cwd)
+      const next = groupQueue.then(() => createInGroup(group, label, cwd))
+      groupQueue = next.catch(() => {})
+      return next
     },
 
     async runInPane(paneId, command) {
@@ -254,7 +285,19 @@ export function createRexClient(exec: ExecFn, rexBin: string, options: RexClient
       }
     },
 
-    async closeWorkspace(workspaceId) {
+    async closeWorkspace(workspaceId, tabId) {
+      if (tabId !== undefined) {
+        const { windows } = await runJson<{ windows?: { window_id: string }[] }>([
+          'window', 'ls', '-s', workspaceId, '--json',
+        ])
+        if (windows?.some((w) => w.window_id !== tabId)) {
+          if (windows.some((w) => w.window_id === tabId)) {
+            await run(['window', 'close', tabId, '-s', workspaceId])
+          }
+          return
+        }
+        // 最後のタブを閉じても空のセッションが残るので、セッションごと閉じる。
+      }
       await run(['kill', workspaceId])
     },
   }
