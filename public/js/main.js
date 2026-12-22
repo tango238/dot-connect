@@ -6,7 +6,7 @@ import { createLiveRefresh } from './lib/liveRefresh.js'
 import { initIssueImportDialog } from './issueImportDialog.js'
 import { initLabelManager } from './labelManager.js'
 import { isSidebarCollapsed, persistSidebarCollapsed } from './lib/sidebarState.js'
-import { wipMeter, wipTodos } from './lib/wipLimit.js'
+import { runningTodos } from './lib/runningTodos.js'
 import { hasOpenMilestoneForm, initMilestones, renderMilestones, renderSideMilestones } from './milestones.js'
 import { initPromptDialog } from './promptDialog.js'
 import { ensureReportLoaded, initReport, regenerateLatestReport, renderReport, scheduleReportStatsRefresh } from './report.js'
@@ -63,46 +63,23 @@ function renderSidebar() {
   // .sidebar-collapsed .hs-detail), so mirror it into a title attribute —
   // that's the only way to still see connection status at a glance.
   $('#rex-status').title = `Rex ${rex.connected ? '接続中' : '未接続'} / ${count}件を管理中`
-  renderWipMeter(count)
+  renderRunningTodos()
   renderSideMilestones()
 }
 
-// Hidden entirely while the WIP limit is disabled (the default). Two copies
-// of the meter exist — the sidebar one and the TODO page-head one that CSS
-// shows only when the narrow layout hides the sidebar — so render into every
-// `.wip` and let the stylesheet pick which is visible.
-function renderWipMeter(count) {
-  const { settings, todos } = getState()
-  const meters = $all('.wip')
-  const lists = $all('.wip-todos')
-  if (!settings?.wipLimitEnabled) {
-    meters.forEach((el) => { el.hidden = true })
-    lists.forEach((el) => { el.hidden = true })
-    return
-  }
-  // 枠を使っている TODO の一覧。数字だけでは「どれを完了にすれば空くか」が
-  // 分からないので、名前を並べてクリックで詳細を開けるようにする。
-  const items = wipTodos(todos)
+// Two copies of the list exist — the sidebar one and the TODO page-head one
+// that CSS shows only when the narrow layout hides the sidebar — so render into
+// every `.running-todos` and let the stylesheet pick which is visible.
+function renderRunningTodos() {
+  const items = runningTodos(getState().todos)
     .map(
       (t) =>
-        `<button type="button" class="wip-todo" data-action="open-todo-detail" data-id="${t.id}" title="#${t.id} ${escapeHtml(t.title)}(${escapeHtml(SESSION_LABEL[t.sessionState] ?? t.sessionState)})"><span class="sess ${escapeHtml(t.sessionState)}"><span class="s-dot"></span></span><span class="wip-todo-id">#${t.id}</span><span class="wip-todo-title">${escapeHtml(t.title)}</span></button>`
+        `<button type="button" class="running-todo" data-action="open-todo-detail" data-id="${t.id}" title="#${t.id} ${escapeHtml(t.title)}(${escapeHtml(SESSION_LABEL[t.sessionState] ?? t.sessionState)})"><span class="sess ${escapeHtml(t.sessionState)}"><span class="s-dot"></span></span><span class="running-todo-id">#${t.id}</span><span class="running-todo-title">${escapeHtml(t.title)}</span></button>`
     )
     .join('')
-  lists.forEach((el) => {
+  $all('.running-todos').forEach((el) => {
     el.hidden = items === ''
     el.innerHTML = items
-  })
-  const meter = wipMeter(count, settings.wipLimit)
-  const title = `WIP ${meter.label}${meter.full ? '(上限に達しています)' : ''}`
-  meters.forEach((el) => {
-    el.hidden = false
-    el.classList.toggle('is-full', meter.full)
-    el.classList.toggle('is-over', meter.over)
-    el.setAttribute('aria-valuenow', String(count))
-    el.setAttribute('aria-valuemax', String(settings.wipLimit))
-    el.title = title
-    $('.wip-cells', el).textContent = meter.cells
-    $('.wip-label', el).textContent = meter.label
   })
 }
 
@@ -193,7 +170,7 @@ async function bootstrap() {
   initLabelManager()
   initWorkspaceManager()
   initIssueImportDialog()
-  $all('.wip-todos').forEach((el) =>
+  $all('.running-todos').forEach((el) =>
     el.addEventListener('click', (ev) => {
       const btn = ev.target.closest('[data-action="open-todo-detail"]')
       if (btn) openTodoDetail(Number(btn.dataset.id))

@@ -14,7 +14,6 @@ import { prepareDispatchWorktree, type DispatchWorktree, type WorktreeOptions } 
 import { rexWorkspaceLabel } from './rexWorkspaceLabel'
 import { assertAllowedModel, CODEX_MODEL, DEFAULT_ALLOWED_MODELS } from './modelValidation'
 import { hasPotetoMode, withPotetoMode } from './pstackSkill'
-import { assertWipAvailable } from './wipLimitService'
 
 const DEFAULT_AGENT_READY_TIMEOUT_MS = 15_000
 const DEFAULT_POLL_INTERVAL_MS = 500
@@ -658,7 +657,7 @@ async function dispatchTodoOnce(
 const inFlightDispatches = new WeakMap<Database, Set<number>>()
 
 // dispatch と Grill は同じ枠を取り合う: どちらも todo の Rex セッションを
-// 作るので、同じ todo への同時実行も、WIP 上限のすり抜けも同様に防ぐ。
+// 作るので、同じ todo への同時実行を防ぐ。
 export async function withDispatchSlot<T>(db: Database, todoId: number, fn: () => Promise<T>): Promise<T> {
   let pending = inFlightDispatches.get(db)
   if (!pending) {
@@ -666,9 +665,6 @@ export async function withDispatchSlot<T>(db: Database, todoId: number, fn: () =
     inFlightDispatches.set(db, pending)
   }
   if (pending.has(todoId)) throw new ConflictError(`Todo ${todoId} dispatch is already in progress`)
-  // Checked synchronously together with pending.add: in-flight dispatches
-  // occupy a WIP slot before their session is ever recorded in the DB.
-  assertWipAvailable(db, todoId, pending)
   pending.add(todoId)
   try {
     return await fn()

@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDatabase } from '../../src/db/database'
-import * as appSettingsRepo from '../../src/db/appSettingsRepo'
 import * as dispatchEventRepo from '../../src/db/dispatchEventRepo'
 import * as todoRepo from '../../src/db/todoRepo'
 import * as weekQueueRepo from '../../src/db/weekQueueRepo'
@@ -27,7 +26,6 @@ import {
   startGrill,
 } from '../../src/services/grillService'
 import { rexWorkspaceLabel } from '../../src/services/rexWorkspaceLabel'
-import { WIP_LIMIT_ENABLED_KEY, WIP_LIMIT_KEY } from '../../src/services/wipLimitService'
 
 let db: Database
 let tmp: string
@@ -188,20 +186,6 @@ describe('startGrill', () => {
     expect(after.sessionState).toBeNull()
     expect(after.herdrWorkspaceId).toBeNull()
     expect(after.dispatchedAt).toBeNull()
-  })
-
-  test('is subject to the WIP limit', async () => {
-    appSettingsRepo.set(db, WIP_LIMIT_ENABLED_KEY, '1')
-    appSettingsRepo.set(db, WIP_LIMIT_KEY, '1')
-    const busy = todoRepo.create(db, { title: 'busy' })
-    todoRepo.markDispatched(db, busy.id, { herdrWorkspaceId: 'w0', herdrTabId: 't0', herdrPaneId: 'p0' })
-    const todo = todoRepo.create(db, { title: 't' })
-    const client = fakeClient()
-    const err = await startGrill(db, client, todo.id, options()).catch((e: unknown) => e)
-    expect(err).toBeInstanceOf(ConflictError)
-    expect((err as ConflictError).data?.code).toBe('wip_limit_reached')
-    expect(client.createWorkspaceCalls).toEqual([])
-    expect(existsSync(grillDirFor(grillRoot, todo.id))).toBe(false)
   })
 
   test('dispatchTodo refuses a grilling todo', async () => {

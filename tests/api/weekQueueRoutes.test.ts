@@ -142,37 +142,11 @@ describe('/api/reports/weekly/queue', () => {
 })
 
 describe('PATCH /api/settings autoRun', () => {
-  test('saves the flag and buffer and validates the range', async () => {
+  test('saves the flag', async () => {
     const { app } = createTestApp()
-    const res = await app.request('/api/settings', json('PATCH', { autoRunEnabled: true, autoRunBuffer: 2 }))
-    expect((await readJson(res)).data).toMatchObject({ autoRunEnabled: true, autoRunBuffer: 2 })
-    expect((await app.request('/api/settings', json('PATCH', { autoRunBuffer: 30 }))).status).toBe(400)
-    expect((await app.request('/api/settings', json('PATCH', { autoRunBuffer: -1 }))).status).toBe(400)
+    const res = await app.request('/api/settings', json('PATCH', { autoRunEnabled: true }))
+    expect((await readJson(res)).data).toMatchObject({ autoRunEnabled: true })
     const get = await app.request('/api/settings')
-    expect((await readJson(get)).data).toMatchObject({ autoRunEnabled: true, autoRunBuffer: 2 })
-  })
-})
-
-describe('queue dispatch flag', () => {
-  test('defaults to Grilled-ness (or the explicit flag), PATCH toggles it per week, and the flag survives reorders', async () => {
-    const { app, deps } = createTestApp()
-    const a = todoRepo.create(deps.db, { title: 'a' })
-    const b = todoRepo.create(deps.db, { title: 'b' })
-    const c = todoRepo.create(deps.db, { title: 'c' })
-    todoRepo.markGrilled(deps.db, a.id)
-    todoRepo.markGrilled(deps.db, b.id)
-    await app.request('/api/reports/weekly/queue', json('POST', { weekStart: WEEK, todoId: a.id }))
-    await app.request('/api/reports/weekly/queue', json('POST', { weekStart: WEEK, todoId: b.id }))
-    await app.request('/api/reports/weekly/queue', json('POST', { weekStart: WEEK, todoId: c.id, dispatch: true }))
-    const first = await app.request(`/api/reports/weekly/queue?weekStart=${WEEK}`)
-    expect((await readJson(first)).data.todos.map((t: { id: number; dispatch: boolean }) => [t.id, t.dispatch])).toEqual([[a.id, true], [b.id, true], [c.id, true]])
-    await app.request(`/api/reports/weekly/queue/${c.id}?weekStart=${WEEK}`, { method: 'DELETE' })
-    const res = await app.request(`/api/reports/weekly/queue/${a.id}`, json('PATCH', { weekStart: WEEK, dispatch: false }))
-    expect(res.status).toBe(200)
-    expect((await readJson(res)).data.todos.map((t: { id: number; dispatch: boolean }) => [t.id, t.dispatch])).toEqual([[a.id, false], [b.id, true]])
-    const reordered = await app.request('/api/reports/weekly/queue/order', json('PUT', { weekStart: WEEK, todoIds: [b.id, a.id] }))
-    expect((await readJson(reordered)).data.todos.map((t: { id: number; dispatch: boolean }) => [t.id, t.dispatch])).toEqual([[b.id, true], [a.id, false]])
-    expect((await app.request(`/api/reports/weekly/queue/999`, json('PATCH', { weekStart: WEEK, dispatch: true }))).status).toBe(404)
-    expect((await app.request(`/api/reports/weekly/queue/${a.id}`, json('PATCH', { weekStart: WEEK, dispatch: 'no' }))).status).toBe(400)
+    expect((await readJson(get)).data).toMatchObject({ autoRunEnabled: true })
   })
 })

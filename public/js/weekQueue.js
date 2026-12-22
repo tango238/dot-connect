@@ -14,7 +14,6 @@ import { priorityBadge } from './lib/priority.js'
 import { SESSION_LABEL } from './lib/todoDetail.js'
 import { mondayOf } from './lib/week.js'
 import { autoRunPlan, dispatchReadiness, moveId, queueModeLabel } from './lib/weekQueue.js'
-import { wipBlockedReason } from './lib/wipLimit.js'
 import { openPromptDialog } from './promptDialog.js'
 import { getState, setState } from './state.js'
 import { openTodoDetail } from './todoDetailDialog.js'
@@ -151,12 +150,10 @@ function readinessBadge(todo) {
   return `<span class="queue-wait" title="${escapeHtml(reason)}">${escapeHtml(reason)}</span>`
 }
 
-// 手動投入: 自動投入が空けておくバッファぶんも使える(上限は WIP可能数)。
-// Rex が無い環境や WIP 上限では押せない(理由をホバーで)。
+// 手動投入。Rex が無い環境では押せない(理由をホバーで)。
 function dispatchButton(todo) {
   if (todo.status === 'done' || dispatchReadiness(todo) !== null) return ''
-  const { capabilities, settings, todos } = getState()
-  const reason = dispatchDisabledReason(capabilities) ?? wipBlockedReason(settings, todos)
+  const reason = dispatchDisabledReason(getState().capabilities)
   return reason
     ? `<button type="button" class="btn btn-accent queue-dispatch" data-action="queue-dispatch" data-id="${todo.id}" disabled title="${escapeHtml(reason)}">▶ 投入</button>`
     : `<button type="button" class="btn btn-accent queue-dispatch" data-action="queue-dispatch" data-id="${todo.id}" title="Rex に投入します(プロンプト・作業ディレクトリ・モデルを確認してから)">▶ 投入</button>`
@@ -197,22 +194,17 @@ function addOptionsHtml() {
 
 function autoHtml(todos) {
   const { settings } = getState()
-  const plan = autoRunPlan(todos, getState().todos, settings)
-  const { capacity } = plan
+  const plan = autoRunPlan(todos)
   const enabled = settings?.autoRunEnabled ?? false
   const disabled = settings === null ? 'disabled' : ''
   const next = plan.candidate
-    ? `次の候補: <button type="button" class="queue-title inline" data-action="open-todo-detail" data-id="${plan.candidate.id}">#${plan.candidate.id} ${escapeHtml(plan.candidate.title)}</button>${capacity.free > 0 ? '' : '(空きが出たら提案します)'}`
+    ? `次の候補: <button type="button" class="queue-title inline" data-action="open-todo-detail" data-id="${plan.candidate.id}">#${plan.candidate.id} ${escapeHtml(plan.candidate.title)}</button>`
     : plan.waiting.length
       ? `投入できる候補がありません。${escapeHtml(plan.waiting[0].reason)}: #${plan.waiting[0].todo.id}`
       : todos.length
         ? '残りの候補はありません'
         : ''
   return `<label class="settings-check"><input type="checkbox" data-action="auto-toggle" ${enabled ? 'checked' : ''} ${disabled}> 自動投入</label>
-    <span class="queue-cap" title="同時に走らせる上限 = WIP可能数 − バッファ">同時 ${capacity.slots} 枠 = WIP可能数 ${capacity.limit} − バッファ
-      <input type="number" class="settings-number queue-buffer" data-action="auto-buffer" min="0" max="29" step="1" value="${capacity.buffer}" aria-label="バッファ" ${disabled}>
-    </span>
-    <span class="queue-cap" title="自動投入が使う空き。手動の「投入」はバッファぶんも使えます(WIP可能数 ${capacity.limit} まで)">実行中 ${capacity.running} · 自動の空き ${capacity.free}</span>
     <span class="queue-next ${enabled ? '' : 'dim'}">${next}</span>`
 }
 
@@ -307,15 +299,6 @@ function handleChange(ev) {
   if (el.id === 'queue-add-select') addDraft = el.value
   else if (action === 'queue-due') void changeDue(Number(el.dataset.id), el.value)
   else if (action === 'auto-toggle') void saveAutoRun({ autoRunEnabled: el.checked })
-  else if (action === 'auto-buffer') {
-    const buffer = Number(el.value)
-    if (!Number.isInteger(buffer) || buffer < 0 || buffer > 29) {
-      toastError('バッファは 0〜29 の整数で指定してください')
-      renderWeekQueue()
-      return
-    }
-    void saveAutoRun({ autoRunBuffer: buffer })
-  }
 }
 
 export function initWeekQueue() {

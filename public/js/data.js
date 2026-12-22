@@ -79,7 +79,7 @@ export async function loadInitial() {
     // failure here degrades to null (everything enabled) rather than
     // rejecting the Promise.all and taking the whole initial load with it.
     api.getCapabilities().catch(() => null),
-    // Same degrade-to-null: settings only drive the WIP meter here.
+    // Same degrade-to-null: settings only drive auto run here.
     api.getSettings().catch(() => null),
   ])
   setState({
@@ -118,8 +118,8 @@ export async function refreshStalePullRequests() {
 export async function loadLiveSnapshot() {
   const [todos, milestones, labels, workspaces, settings] = await Promise.all([
     api.listTodos(), api.listMilestones(), api.listLabels(), api.listWorkspaces(),
-    // Picks up a WIP limit changed from another window. A failed fetch keeps
-    // whatever settings are already shown rather than hiding the meter.
+    // Picks up settings changed from another window. A failed fetch keeps
+    // whatever settings are already shown.
     api.getSettings().catch(() => getState().settings),
   ])
   return { todos, milestones, labels, workspaces, settings }

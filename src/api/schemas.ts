@@ -429,12 +429,8 @@ export const updateSettingsSchema = z
     uploadDir: z.string().trim().min(1).max(1000).optional(),
     // 範囲は idleRecapService.ts の MIN/MAX と同じ(1分〜24時間)
     idleRecapMinutes: z.number().int().min(1).max(1440).optional(),
-    wipLimitEnabled: z.boolean().optional(),
-    // 範囲は wipLimitService.ts の MIN/MAX と同じ
-    wipLimit: z.number().int().min(1).max(30).optional(),
-    // 自動投入(autoRunService.ts)。buffer の範囲は同サービスの MIN/MAX と同じ
+    // 自動投入(autoRunService.ts)
     autoRunEnabled: z.boolean().optional(),
-    autoRunBuffer: z.number().int().min(0).max(29).optional(),
   })
   .refine((v) => Object.values(v).some((value) => value !== undefined), {
     message: '変更する項目を指定してください',

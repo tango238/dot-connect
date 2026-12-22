@@ -312,11 +312,7 @@ async function grillTodo(id) {
     toast('Grill セッションを開始しました')
     await refreshBoth()
   } catch (err) {
-    if (err.extra?.code === 'wip_limit_reached') {
-      toastWarning(err.message)
-    } else {
-      toastError(err.message)
-    }
+    toastError(err.message)
   }
 }
 

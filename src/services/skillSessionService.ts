@@ -4,7 +4,7 @@
 // スキルの記録ファイル置き場(notesDir)を cwd にして Claude Code を起動し、
 // 入力欄に「/dot-connect 」とだけ打ち込んで止める。依頼文はユーザーが続けて
 // 入力して送信する。TODO はまだ無いので、このセッションは DB に記録しない
-// (WIP にも数えず、dot-connect 側から閉じることもしない)。
+// (dot-connect 側から閉じることもしない)。
 
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -99,7 +99,7 @@ interface SessionTarget {
   readonly initialText: string | null
 }
 
-// どちらのセッションも TODO に属さないので DB に記録しない(WIP にも数えず、
+// どちらのセッションも TODO に属さないので DB に記録しない(
 // dot-connect 側から閉じることもしない)。
 async function openClaudeSession(
   rex: RexClient,

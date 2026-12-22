@@ -74,7 +74,7 @@ function registerTodoTools(server: McpServer, client: DotConnectClient): void {
     'link_todo_session',
     {
       description:
-        '既に動いている Rex のセッション(ペイン)を TODO の Rex セッションとして紐づける。Rex のペイン内で起動された Claude Code から呼ぶと、paneId を省略しても自分自身のペイン(環境変数 REX_BLOCK)が紐づく。紐づけると dot-connect 側で「セッションを開く」・状態同期・WIP の数え方・完了時の close が投入したセッションと同じように効く。ペインが Rex に無い/エージェント未検知、別TODOに紐づき済み、TODO が完了済み・Grill 中・別の生きたセッション持ち、WIP 上限到達のときはエラー。',
+        '既に動いている Rex のセッション(ペイン)を TODO の Rex セッションとして紐づける。Rex のペイン内で起動された Claude Code から呼ぶと、paneId を省略しても自分自身のペイン(環境変数 REX_BLOCK)が紐づく。紐づけると dot-connect 側で「セッションを開く」・状態同期・完了時の close が投入したセッションと同じように効く。ペインが Rex に無い/エージェント未検知、別TODOに紐づき済み、TODO が完了済み・Grill 中・別の生きたセッション持ちのときはエラー。',
       inputSchema: todoTools.linkTodoSessionShape,
     },
     (args) => todoTools.linkTodoSession(client, args)

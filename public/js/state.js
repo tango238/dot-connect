@@ -3,7 +3,7 @@
 // that needs to re-render itself on state changes (todoDetailDialog.js).
 
 import { hasLinkedSession as todosHaveLinkedSession } from './lib/sessionPolling.js'
-import { wipCount } from './lib/wipLimit.js'
+import { runningCount } from './lib/runningTodos.js'
 
 let state = {
   todos: [],
@@ -18,9 +18,7 @@ let state = {
   // failed) — null means "assume everything works", so a capabilities
   // hiccup never greys out a perfectly good environment.
   capabilities: null,
-  // GET /api/settings, or null before it lands. The WIP meter and dispatch
-  // buttons read wipLimitEnabled/wipLimit from here; null hides the meter
-  // and leaves dispatch to the server's own check.
+  // GET /api/settings, or null before it lands.
   settings: null,
   // 今日の属する週の「今週終わらせるタスク」(weekQueue.js が読んで置く)。
   // null は未取得。TODO 一覧の「目標に登録」の既登録判定と、自動投入
@@ -73,7 +71,6 @@ export function hasLinkedSession() {
   return todosHaveLinkedSession(state.todos)
 }
 
-// Also the WIP count — the WIP limit counts exactly these sessions.
 export function managedSessionCount() {
-  return wipCount(state.todos)
+  return runningCount(state.todos)
 }

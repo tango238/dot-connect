@@ -3,7 +3,6 @@ import * as todoRepo from '../db/todoRepo'
 import type { RexClient } from '../rex/rexClient'
 import type { Todo } from '../types'
 import { BadRequestError, ConflictError, NotFoundError } from './errors'
-import { assertWipAvailable } from './wipLimitService'
 
 export async function openSession(db: Database, rex: RexClient, todoId: number): Promise<Todo> {
   const todo = todoRepo.getById(db, todoId)
@@ -24,7 +23,7 @@ export async function openSession(db: Database, rex: RexClient, todoId: number):
 // dot-connect が開いたのではない、既に動いている Rex のペイン(例: ユーザーが
 // 自分で開いた Claude Code セッション)を TODO のセッションとして記録する。
 // 紐づけた後は dispatch したセッションと同じ扱い —— 「セッションを開く」・
-// statusSync・WIP の数え方・削除時のガード・完了時の close がそのまま効く。
+// statusSync・削除時のガード・完了時の close がそのまま効く。
 //
 // ペインは Rex に実在し、エージェントが検知されているものに限る。Rex が
 // 'unknown'(エージェント無し)と言うペインを受け付けても statusSync が猶予後に
@@ -98,8 +97,6 @@ export async function attachSession(
       todoId: owner.id,
     })
   }
-
-  assertWipAvailable(db, todoId, [], '紐づけ')
 
   return todoRepo.attachSession(
     db,

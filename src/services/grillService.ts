@@ -6,7 +6,7 @@
 // 押すとそれを TODO のタイトル・詳細に反映して、セッションとディレクトリを畳む。
 //
 // Grill のセッションは todo の Rex セッションそのものとして記録する
-// (markDispatched)。「セッションを開く」・statusSync・WIP の数え方・削除時の
+// (markDispatched)。「セッションを開く」・statusSync・削除時の
 // ガードがそのまま効くようにするため。一方で作業そのものではないので、
 // dispatch_events / prompt_history / workspace_path_history には残さない。
 

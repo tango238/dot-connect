@@ -13,10 +13,7 @@ describe('GET /api/settings', () => {
       uploadDir: '/tmp/x/attachments',
       uploadDirIsDefault: true,
       idleRecapMinutes: 180,
-      wipLimitEnabled: false,
-      wipLimit: 10,
       autoRunEnabled: false,
-      autoRunBuffer: 1,
       notesDir: '/tmp/dot-connect-test-notes',
       skill: { path: '/tmp/dot-connect-test-claude/skills/dot-connect/SKILL.md', state: 'not_installed' },
     })
@@ -33,7 +30,7 @@ describe('PATCH /api/settings', () => {
       body: JSON.stringify({ uploadDir: dir }),
     })
     expect(res.status).toBe(200)
-    expect((await readJson(res)).data).toMatchObject({ uploadDir: dir, uploadDirIsDefault: false, idleRecapMinutes: 180, wipLimitEnabled: false, wipLimit: 10 })
+    expect((await readJson(res)).data).toMatchObject({ uploadDir: dir, uploadDirIsDefault: false, idleRecapMinutes: 180 })
     // notesDir / skill are covered in skillSettings.test.ts
 
     const after = await app.request('/api/settings')
@@ -81,10 +78,7 @@ describe('PATCH /api/settings idleRecapMinutes', () => {
       uploadDir: '/tmp/x/attachments',
       uploadDirIsDefault: true,
       idleRecapMinutes: 120,
-      wipLimitEnabled: false,
-      wipLimit: 10,
       autoRunEnabled: false,
-      autoRunBuffer: 1,
       notesDir: '/tmp/dot-connect-test-notes',
       skill: { path: '/tmp/dot-connect-test-claude/skills/dot-connect/SKILL.md', state: 'not_installed' },
     })

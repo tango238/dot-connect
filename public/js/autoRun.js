@@ -1,12 +1,10 @@
-// 自動投入(auto mode): 「今週終わらせるタスク」の並びから、空き枠がある間
-// 上から順に Rex への投入を提案する。提案は確認ダイアログで、ユーザーが
+// 自動投入(auto mode): 「今週終わらせるタスク」の並びの上から順に、
+// Rex への投入を 1 件ずつ提案する。提案は確認ダイアログで、ユーザーが
 // 「投入する」を押したときだけ投入する —— 勝手に始めると Rex 側で権限の
 // 確認に引っかかることがあるため、通知して許可をもらうのが約束。
 //
 // 動く条件は lib/weekQueue.js の autoRunPlan が決める(未完了・セッション無し・
-// Grilled 済み・作業ディレクトリあり、空き枠 = WIP可能数 − バッファ)。
-// バッファぶんの枠は手動投入(目標ページの一覧の「投入」)のために空けて
-// おく —— 自動はそこまで使わない。
+// Rex の印・作業ディレクトリあり)。
 //
 // 今週の並びは state.weekQueue(weekQueue.js が今日の属する週を読んで置く)
 // を見る。どのページを見ていても動くよう、state の変化と 30 秒おきの tick
@@ -58,7 +56,7 @@ function renderDialog() {
     backdrop.hidden = true
     return
   }
-  const plan = autoRunPlan(queueTodosLive(), getState().todos, getState().settings, skipped)
+  const plan = autoRunPlan(queueTodosLive(), skipped)
   backdrop.hidden = false
   $('#auto-run-dialog').innerHTML = `
     <div class="modal-head">
@@ -72,7 +70,7 @@ function renderDialog() {
         <span>作業ディレクトリ: <code>${escapeHtml(todo.workspacePath ?? '')}</code></span>
         ${todo.additionalWorkspacePaths?.length ? `<span>追加の作業ディレクトリ: ${workspacePathListHtml(todo.additionalWorkspacePaths)}</span>` : ''}
         <span>モデル: <code>${escapeHtml(todo.model ?? '既定')}</code></span>
-        <span>空き枠 ${plan.capacity.free} / 同時 ${plan.capacity.slots}(実行中 ${plan.capacity.running})</span>
+        <span>実行中 ${plan.running}</span>
       </div>
     </div>
     <div class="modal-footer">
@@ -103,7 +101,7 @@ function maybePropose() {
     }
     return
   }
-  const plan = autoRunPlan(queueTodosLive(), getState().todos, getState().settings, skipped)
+  const plan = autoRunPlan(queueTodosLive(), skipped)
   if (proposal !== null) {
     // 提案中の TODO が(別の手で投入されるなどして)候補でなくなったら閉じる。
     if (!dispatching && plan.candidate?.id !== proposal) {
@@ -114,7 +112,7 @@ function maybePropose() {
     }
     return
   }
-  if (!plan.canPropose || otherModalOpen()) return
+  if (!plan.candidate || otherModalOpen()) return
   proposal = plan.candidate.id
   renderDialog()
   notifyProposal(plan.candidate)

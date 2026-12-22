@@ -140,44 +140,21 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar-collapsed .rex-status { display: flex; justify-content: center; padding: 10px 6px; }
 .sidebar-collapsed .rex-status .hs-row + .hs-row { margin-top: 0; }
 
-/* ---------- WIP limit meter (sidebar) ---------- */
-/* Memory-style meter: one ■/□ per slot, then count/limit.
-   Only rendered while the WIP limit is enabled in settings. Up to 30 cells,
-   so the glyphs shrink and wrap rather than widening the sidebar. */
-.wip {
-  display: flex; align-items: center; gap: 8px; margin: 6px 2px 8px; padding: 6px 10px;
-  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);
-  font-family: var(--mono); color: var(--done-unread);
-}
-.wip[hidden] { display: none; }
-.wip-cells { flex: 1; min-width: 0; font-size: 10px; line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.wip-label { flex-shrink: 0; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.wip.is-full { color: var(--working); }
-.wip.is-over { color: var(--blocked); }
-/* The same meter on its own row under the TODO page head, shown only in
-   the narrow layout where the sidebar (and its meter) is gone — see the
-   max-width rule. */
-/* The todos holding those slots, right under the meter: one row each with
-   the session dot, #id and title; click opens the detail dialog. */
-.wip-todos { display: flex; flex-direction: column; gap: 1px; margin: -4px 2px 8px; padding: 0 2px; }
-.wip-todos[hidden] { display: none; }
-.wip-todo {
+/* ---------- running TODOs (sidebar) ---------- */
+.running-todos { display: flex; flex-direction: column; gap: 1px; margin: -4px 2px 8px; padding: 0 2px; }
+.running-todos[hidden] { display: none; }
+.running-todo {
   display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 8px; border: 0; border-radius: 6px;
   background: none; color: var(--text-dim); font: inherit; font-size: 12px; text-align: left; cursor: pointer; min-width: 0;
 }
-.wip-todo:hover, .wip-todo:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
-.wip-todo .sess { padding: 0; border: 0; background: none; flex-shrink: 0; }
-.wip-todo .wip-todo-id { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; }
-.wip-todo .wip-todo-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wip-inline { display: none; margin: 20px 0 14px; max-width: 360px; }
-.wip-todos-inline { display: none; margin: -8px 0 14px; max-width: 360px; }
-.wip-inline .wip-label::before { content: 'WIP '; font-weight: 400; color: var(--text-dim); }
+.running-todo:hover, .running-todo:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
+.running-todo .sess { padding: 0; border: 0; background: none; flex-shrink: 0; }
+.running-todo .running-todo-id { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; }
+.running-todo .running-todo-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.running-todos-inline { display: none; margin: -8px 0 14px; max-width: 360px; }
 /* Scoped to the sidebar: the collapsed state is persisted on <html>, so
    without `.sidebar` these would also restyle the page-head meter above. */
-.sidebar-collapsed .sidebar .wip { padding: 4px 2px; margin: 0 0 6px; width: 100%; justify-content: center; }
-.sidebar-collapsed .sidebar .wip-cells { display: none; }
-.sidebar-collapsed .sidebar .wip-todos { display: none; }
-.sidebar-collapsed .sidebar .wip-label { font-size: 10.5px; }
+.sidebar-collapsed .sidebar .running-todos { display: none; }
 /* ---------- TODO due date badge ---------- */
 .due-badge { font-size: 10.5px; font-weight: 700; font-family: var(--mono); padding: 1px 7px; border-radius: 8px; letter-spacing: .02em; }
 .due-badge.due-overdue { background: rgba(248,81,73,.16); color: var(--blocked); border: 1px solid rgba(248,81,73,.4); }
@@ -674,8 +651,6 @@ h1 { font-size: 20px; font-weight: 700; }
 /* ---------- 今週終わらせるタスク(目標ページ) ---------- */
 .queue-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12.5px; color: var(--text-dim); margin-bottom: 10px; }
 .queue-auto .settings-check { color: var(--text); font-weight: 600; }
-.queue-cap { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11.5px; }
-.queue-buffer { width: 56px; font: inherit; font-size: 12px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
 .queue-next { flex-basis: 100%; }
 .queue-next.dim { color: var(--text-faint); }
 .queue-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
@@ -918,9 +893,8 @@ h1 { font-size: 20px; font-weight: 700; }
   .logo { padding: 0 8px 0 0; }
   nav { flex-direction: row; }
   .nav-btn { padding: 6px 10px; white-space: nowrap; }
-  .side-sec, .rex-status, .wip, .wip-todos { display: none; }
-  .wip-inline:not([hidden]) { display: flex; }
-  .wip-todos-inline:not([hidden]) { display: flex; }
+  .side-sec, .rex-status, .running-todos { display: none; }
+  .running-todos-inline:not([hidden]) { display: flex; }
   .page { padding: 18px 14px 48px; }
   .todo { grid-template-columns: 26px 1fr; }
   .todo-actions { grid-column: 2; justify-content: flex-end; }
@@ -943,8 +917,7 @@ h1 { font-size: 20px; font-weight: 700; }
     <div class="logo"><div class="logo-dot"></div><div class="logo-name">dot<span>-</span>connect</div></div>
     <nav aria-label="メイン">
       <button class="nav-btn" data-page="report" aria-current="page" title="目標"><span class="n-ico">▤</span><span class="nav-label">目標</span><span class="nav-count nav-done-today" id="count-done-today" aria-label="今日完了した TODO">–</span></button>
-      <div class="wip" id="wip-meter" role="meter" aria-label="WIP" aria-valuemin="0" hidden><span class="wip-cells" id="wip-cells"></span><span class="wip-label" id="wip-label"></span></div>
-      <div class="wip-todos" id="wip-todos" aria-label="WIP中のTODO" hidden></div>
+      <div class="running-todos" aria-label="実行中のTODO" hidden></div>
       <button class="nav-btn" data-page="todos" title="TODO"><span class="n-ico">☑</span><span class="nav-label">TODO</span><span class="nav-count" id="count-todos">–</span></button>
       <button class="nav-btn" data-page="day" title="スケジュール"><span class="n-ico">◷</span><span class="nav-label">スケジュール</span></button>
       <button class="nav-btn" data-page="plan" title="計画"><span class="n-ico">▦</span><span class="nav-label">計画</span></button>
@@ -969,8 +942,7 @@ h1 { font-size: 20px; font-weight: 700; }
         <button class="btn btn-ghost" id="manage-workspaces-toggle">作業ディレクトリを管理</button>
         <button class="btn btn-accent" id="new-todo-toggle">＋ 新規TODO</button>
       </div>
-      <div class="wip wip-inline" role="meter" aria-label="WIP" aria-valuemin="0" hidden><span class="wip-cells"></span><span class="wip-label"></span></div>
-      <div class="wip-todos wip-todos-inline" aria-label="WIP中のTODO" hidden></div>
+      <div class="running-todos running-todos-inline" aria-label="実行中のTODO" hidden></div>
       <p class="page-sub">TODO は「目標に登録」で目標ページの「今週終わらせるタスク」へ(内容を詰めるなら先に「プロンプトを作成」→ Grilled)。作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分でやるタスクになり、詳細の「投入先」で明示もできます。Rex への投入は目標ページから(手動か自動投入)。完了は手動で確定します。</p>
       <div class="inline-form stacked" id="new-todo-form" hidden></div>
       <div class="filters" role="group" aria-label="フィルタ">
@@ -1068,14 +1040,14 @@ h1 { font-size: 20px; font-weight: 700; }
         </div>
       </section>
       <!-- 今週終わらせるタスク: 目標の下の実行順リスト。中身は weekQueue.js が
-           描き、期日やバッファの入力は change で即保存するので、再描画で
+           描き、期日の入力は change で即保存するので、再描画で
            失われる下書きは追加セレクトの選択だけ(それも weekQueue.js が保つ)。 -->
       <section class="rep-sec rep-queue" id="report-week-queue" hidden aria-label="今週終わらせるタスク">
         <h2>今週終わらせるタスク <span class="rep-sub-tag" id="queue-count"></span><span class="rep-fresh" id="queue-week"></span></h2>
         <div class="queue-auto" id="queue-auto"></div>
         <div class="queue-list" id="queue-list"></div>
         <div class="queue-add" id="queue-add"></div>
-        <p class="field-hint">「目標を生成」で拾った TODO がここに並びます(期日の無い TODO には週末の期日が付きます)。↑↓ で実行順、期日欄で期日を変えられます。自動投入を有効にすると、空き枠(WIP可能数 − バッファ)がある間、上から順に Rex への投入を<strong>確認してから</strong>行います。候補になるのは「Rex」の印があり作業ディレクトリのある TODO だけです。各行の「Rex」「自分」の印は TODO 側で決まるもの(作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分。TODO 詳細の「投入先」で明示できます)で、「自分」の行は一覧に並んだまま投入の対象から外れます。</p>
+        <p class="field-hint">「目標を生成」で拾った TODO がここに並びます(期日の無い TODO には週末の期日が付きます)。↑↓ で実行順、期日欄で期日を変えられます。自動投入を有効にすると、上から順に 1 件ずつ、Rex への投入を<strong>確認してから</strong>行います。候補になるのは「Rex」の印があり作業ディレクトリのある TODO だけです。各行の「Rex」「自分」の印は TODO 側で決まるもの(作業ディレクトリがあるか Grilled 済みなら Rex、どちらも無ければ自分。TODO 詳細の「投入先」で明示できます)で、「自分」の行は一覧に並んだまま投入の対象から外れます。</p>
       </section>
       <div id="report-analysis"></div>
     </section>

@@ -59,8 +59,6 @@ describe('openSession', () => {
 import type { RexPane } from '../../src/rex/rexClient'
 import { ConflictError, BadRequestError } from '../../src/services/errors'
 import { attachSession, detachSession } from '../../src/services/sessionService'
-import * as appSettingsRepo from '../../src/db/appSettingsRepo'
-import { WIP_LIMIT_ENABLED_KEY, WIP_LIMIT_KEY } from '../../src/services/wipLimitService'
 
 function pane(paneId: string, agentStatus: RexPane['agentStatus'] = 'working'): RexPane {
   const [workspaceId = 'w'] = paneId.split(':')
@@ -164,19 +162,6 @@ describe('attachSession', () => {
     expect(err).toBeInstanceOf(ConflictError)
     expect(err.data).toEqual({ code: 'pane_in_use', todoId: owner.id })
     expect(err.message).toContain(`#${owner.id}`)
-  })
-
-  test('honors the WIP limit with a link-specific message', async () => {
-    appSettingsRepo.set(db, WIP_LIMIT_ENABLED_KEY, '1')
-    appSettingsRepo.set(db, WIP_LIMIT_KEY, '1')
-    const busy = todoRepo.create(db, { title: 'busy' })
-    todoRepo.markDispatched(db, busy.id, { herdrWorkspaceId: 'w1', herdrTabId: 'w1:t1', herdrPaneId: 'w1:p1' })
-    const todo = todoRepo.create(db, { title: 'x' })
-    const client = clientWithPanes([pane('w1:p1'), pane('w2:p1')])
-
-    const err = await attachSession(db, client, todo.id, { paneId: 'w2:p1' }).catch((e) => e)
-    expect(err.data?.code).toBe('wip_limit_reached')
-    expect(err.message).toContain('紐づけできません')
   })
 
   test('propagates a rex failure without touching the todo', async () => {
