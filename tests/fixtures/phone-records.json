@@ -1,0 +1,22 @@
+{
+  "now": 1798160523000,
+  "day": "2026-12-25",
+  "todo": {
+    "title": "電車で追加",
+    "description": "https://example.com/",
+    "milestoneId": null,
+    "status": "open",
+    "urgency": 1,
+    "importance": 1,
+    "dueDate": null,
+    "scheduledStart": null,
+    "scheduledEnd": null,
+    "completedAt": null,
+    "completedMilestoneId": null,
+    "createdAt": "2026-12-25 01:02:03"
+  },
+  "dayRow": {
+    "id": "day-2026-12-25-t1",
+    "data": { "day": "2026-12-25", "todoId": "t1", "position": 0, "source": "manual", "removed": false }
+  }
+}

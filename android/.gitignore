@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# Firebase の設定と署名鍵。人ごとに違い、リポジトリは公開なので入れない。
+google-services.json
+keystore.properties
+*.jks
+*.keystore
