@@ -10,6 +10,7 @@ import { logger } from './logger'
 import { createApiRoutes } from './api/routes'
 import type { AppDependencies } from './api/dependencies'
 import { detectCapabilities } from './services/capabilitiesService'
+import { createCloudSync } from './cloud/cloudSync'
 import { createCalendarSync } from './services/calendarSync'
 
 export function buildDependencies(): AppDependencies {
@@ -27,6 +28,7 @@ export function buildDependencies(): AppDependencies {
     db,
     dbPath: config.dbPath,
     calendar: createCalendarSync({ db }),
+    cloudSync: createCloudSync(db),
     rex: createRexClient(spawnExec, config.rexBin, {
       assertDispatchCompatible: () => rexCompatibility.assertDispatchCompatible(),
     }),
@@ -118,6 +120,8 @@ if (import.meta.main) {
   // Google カレンダー(iCal 非公開 URL)が設定されていれば、起動時と 15 分ごとに
   // 取り直す。未設定なら refresh は何もしない。
   deps.calendar.start()
+  // Firestore の接続コードが登録されていれば同期を始める。
+  deps.cloudSync.start()
 
   if (config.desktopMode) {
     // See desktopLifecycle.ts: exits this process once the desktop shell's

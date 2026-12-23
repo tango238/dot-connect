@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// 1人用。allowedUsers に登録したアカウントだけが、自分の users/{uid} 配下を
+// 読み書きできる。登録は Firebase コンソールで行う(アプリからは書けない)。
+// メールアドレスをこのファイルに書かないのは、リポジトリが公開のため。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/records/{recordId} {
+      function isOwner() {
+        return request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email));
+      }
+
+      function isValid() {
+        let next = request.resource.data;
+        return next.keys().hasOnly(['kind', 'deleted', 'editedAt', 'syncedAt', 'data'])
+          && next.kind in ['label', 'milestone', 'todo', 'comment', 'pullRequest', 'day']
+          && next.deleted is bool
+          && next.data is map
+          && next.syncedAt == request.time
+          && next.editedAt is int
+          // 時計が大きく進んだ端末の編集を通すと、以後ほかの端末が勝てなくなる。
+          && next.editedAt <= request.time.toMillis() + 300000;
+      }
+
+      allow read: if isOwner();
+      allow create: if isOwner() && isValid();
+      // 後から編集した方が勝つ。オフラインの端末が古い編集を遅れて送っても
+      // 新しい内容を上書きできない。
+      allow update: if isOwner() && isValid()
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.editedAt >= resource.data.editedAt;
+      // 削除は deleted: true で残す。物理削除すると他の端末に伝わらない。
+      allow delete: if false;
+    }
+  }
+}

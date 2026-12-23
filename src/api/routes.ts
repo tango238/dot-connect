@@ -14,6 +14,7 @@ import { createPromptsRoutes } from './promptsRoutes'
 import { createPullRequestsRoutes } from './pullRequestsRoutes'
 import { createReportsRoutes } from './reportsRoutes'
 import { createDayListRoutes } from './dayListRoutes'
+import { createCloudSyncRoutes } from './cloudSyncRoutes'
 import { createSettingsRoutes } from './settingsRoutes'
 import { createTodoAttachmentRoutes } from './todoAttachmentRoutes'
 import { createTodoCommentRoutes } from './todoCommentRoutes'
@@ -57,6 +58,8 @@ export function createApiRoutes(deps: AppDependencies): Hono {
   app.route('/capabilities', createCapabilitiesRoutes(deps))
   // Browser-UI only — deliberately NOT added to apiTokenAuth.ts's allowlist.
   app.route('/settings', createSettingsRoutes(deps))
+  // Browser-UI only — 接続コードは秘密なので、これも許可リストに入れない。
+  app.route('/cloud-sync', createCloudSyncRoutes(deps))
 
   return app
 }

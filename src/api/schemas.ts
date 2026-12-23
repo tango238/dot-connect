@@ -208,6 +208,8 @@ function withScheduleCheck<T extends z.ZodType<ScheduleFields>>(schema: T): T {
   }) as unknown as T
 }
 
+export const connectCloudSyncSchema = z.object({ code: z.string().min(1).max(10_000) })
+
 export const createTodoSchema = withScheduleCheck(
   z.object({
     title: z.string().trim().min(1).max(TITLE_MAX_LENGTH),
