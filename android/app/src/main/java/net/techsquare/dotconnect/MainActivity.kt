@@ -4,10 +4,12 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +30,7 @@ import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.lifecycleScope
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseException
@@ -50,25 +53,34 @@ import net.techsquare.dotconnect.model.buildWrite
 import net.techsquare.dotconnect.model.draftFromShare
 import net.techsquare.dotconnect.model.newTodoData
 import net.techsquare.dotconnect.notify.Reminder
+import net.techsquare.dotconnect.ui.Appearance
 import net.techsquare.dotconnect.ui.DotConnectTheme
 import net.techsquare.dotconnect.ui.HomeActions
 import net.techsquare.dotconnect.ui.HomeScreen
 import net.techsquare.dotconnect.ui.MessageScreen
+import net.techsquare.dotconnect.ui.isDark
 import net.techsquare.dotconnect.widget.TodayWidget
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     // ウィジェットの「＋」と「共有」で開く追加画面の下書き。
     private var draft by mutableStateOf<Draft?>(null)
+    private var appearance by mutableStateOf(Appearance.System)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        appearance = Appearance.load(this)
         // 画面の回転などで作り直されたときに、同じ共有をもう一度開かない。
         if (savedInstanceState == null) draft = draftOf(intent)
         setContent {
-            DotConnectTheme {
-                if (firebaseReady(this)) Root(draft) { draft = it }
+            // ステータスバーの文字色も、選んだ明るさに合わせる。
+            val dark = appearance.isDark()
+            LaunchedEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(style, style)
+            }
+            DotConnectTheme(appearance) {
+                if (firebaseReady(this)) Root(draft, { draft = it }, appearance, ::choose)
                 else MessageScreen("Firebase の設定がありません。google-services.json を入れてビルドし直してください。")
             }
         }
@@ -77,6 +89,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         draftOf(intent)?.let { draft = it }
+    }
+
+    private fun choose(next: Appearance) {
+        appearance = next
+        Appearance.save(this, next)
+        lifecycleScope.launch { TodayWidget.redraw(this@MainActivity) }
     }
 
     private fun draftOf(intent: Intent): Draft? = when (intent.action) {
@@ -91,7 +109,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Root(draft: Draft?, onDraft: (Draft?) -> Unit) {
+private fun Root(draft: Draft?, onDraft: (Draft?) -> Unit, appearance: Appearance, onAppearance: (Appearance) -> Unit) {
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     val scope = rememberCoroutineScope()
@@ -109,12 +127,15 @@ private fun Root(draft: Draft?, onDraft: (Draft?) -> Unit) {
             scope.launch { message = signIn(context, auth) }
         }
     } else {
-        SignedIn(current, draft, onDraft) { scope.launch { signOut(context, auth) } }
+        SignedIn(current, draft, onDraft, appearance, onAppearance) { scope.launch { signOut(context, auth) } }
     }
 }
 
 @Composable
-private fun SignedIn(user: FirebaseUser, draft: Draft?, onDraft: (Draft?) -> Unit, onSignOut: () -> Unit) {
+private fun SignedIn(
+    user: FirebaseUser, draft: Draft?, onDraft: (Draft?) -> Unit,
+    appearance: Appearance, onAppearance: (Appearance) -> Unit, onSignOut: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember(user.uid) { Store.current()!! }
@@ -168,6 +189,7 @@ private fun SignedIn(user: FirebaseUser, draft: Draft?, onDraft: (Draft?) -> Uni
         draft = draft,
         message = message,
         reminder = Reminder.settings(context),
+        appearance = appearance,
         actions = object : HomeActions {
             override fun write(writes: List<Write>) = write(writes)
             override fun add(title: String, description: String, today: Boolean) {
@@ -183,6 +205,7 @@ private fun SignedIn(user: FirebaseUser, draft: Draft?, onDraft: (Draft?) -> Uni
                 Reminder.save(context, settings)
                 if (Build.VERSION.SDK_INT >= 33 && settings.enabled) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+            override fun saveAppearance(appearance: Appearance) = onAppearance(appearance)
             override fun signOut() = onSignOut()
         },
     )

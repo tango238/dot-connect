@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -17,7 +16,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -84,13 +82,13 @@ fun AddSheet(draft: Draft, actions: HomeActions) {
             Checkbox(today, { today = it })
             Text("今日やることに入れる")
         }
-        Button(
+        Btn(
             {
                 actions.add(title.trim(), description.trim(), today)
                 actions.openDraft(null)
             },
             Modifier.align(Alignment.End),
-            enabled = title.isNotBlank(),
+            accent = true, enabled = title.isNotBlank(),
         ) { Text("追加") }
         // 共有から来たときは中身が入っているので、キーボードを出さない。
         LaunchedEffect(draft) { if (draft.title.isEmpty()) focus.requestFocus() }
@@ -117,7 +115,7 @@ fun EditSheet(todo: Item, milestones: List<Item>, actions: HomeActions, onClose:
         val choices = milestones.filter { it.string("status") == "active" || it.id == todo.milestoneId }
         Select("マイルストーン", listOf(null to "なし") + choices.map { it.id to it.title }, milestoneId) { milestoneId = it }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton({ picking = true }) { Text("期限: ${dueDate ?: "なし"}") }
+            Btn({ picking = true }) { Text("期限: ${dueDate ?: "なし"}") }
             if (dueDate != null) TextButton({ dueDate = null }) { Text("期限を外す") }
         }
         val levels = (1..5).map { it to when (it) { 1 -> "1(低)"; 5 -> "5(高)"; else -> "$it" } }
@@ -126,11 +124,11 @@ fun EditSheet(todo: Item, milestones: List<Item>, actions: HomeActions, onClose:
             Select("重要度", levels, importance) { importance = it }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            OutlinedButton({
+            Btn({
                 actions.write(listOf(toggleDone(todo, System.currentTimeMillis())))
                 onClose()
             }) { Text(if (todo.done) "未完了に戻す" else "完了にする") }
-            Button(
+            Btn(
                 {
                     val changes = mapOf(
                         "title" to title.trim(), "description" to description.trim(), "milestoneId" to milestoneId,
@@ -139,7 +137,7 @@ fun EditSheet(todo: Item, milestones: List<Item>, actions: HomeActions, onClose:
                     actions.write(listOf(buildWrite(todo.id, "todo", todo, changes, System.currentTimeMillis())))
                     onClose()
                 },
-                enabled = title.isNotBlank(),
+                accent = true, enabled = title.isNotBlank(),
             ) { Text("保存") }
         }
         Related(related)
@@ -167,7 +165,7 @@ fun EditSheet(todo: Item, milestones: List<Item>, actions: HomeActions, onClose:
 private fun <T> Select(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Column {
-        OutlinedButton({ open = true }) { Text("$label: ${options.find { it.first == selected }?.second ?: "なし"}") }
+        Btn({ open = true }) { Text("$label: ${options.find { it.first == selected }?.second ?: "なし"}") }
         DropdownMenu(open, { open = false }) {
             for ((value, text) in options) {
                 DropdownMenuItem({ Text(text) }, {

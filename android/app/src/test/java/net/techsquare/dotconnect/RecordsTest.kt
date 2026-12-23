@@ -90,6 +90,16 @@ class RecordsTest {
         assertEquals(listOf("soon", "later", "high", "none"), sortTodos(todos).map { it.id })
     }
 
+    @Test fun dueBadgeMatchesDesktop() {
+        fun badge(due: String?, status: String = "open") = dueBadge(todo("a", "dueDate" to due, "status" to status), day)
+        assertEquals("12/20 (3日超過)" to DueLevel.Overdue, badge("2026-12-20"))
+        assertEquals("今日" to DueLevel.Soon, badge("$day"))
+        assertEquals("明日" to DueLevel.Soon, badge("2026-12-24"))
+        assertEquals("1/3" to DueLevel.Normal, badge("2027-01-03"))
+        assertEquals("12/20" to DueLevel.Normal, badge("2026-12-20", "done"))
+        assertEquals(null, badge(null))
+    }
+
     @Test fun shareBecomesDraft() {
         assertEquals(Draft("記事の題", "https://example.com/a", false), draftFromShare("記事の題", "https://example.com/a"))
         assertEquals(Draft("https://example.com/a", "", false), draftFromShare(null, " https://example.com/a "))

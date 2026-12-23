@@ -4,12 +4,19 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import android.graphics.Canvas
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +25,7 @@ import net.techsquare.dotconnect.data.Snapshot
 import net.techsquare.dotconnect.model.*
 import net.techsquare.dotconnect.notify.Reminder
 import net.techsquare.dotconnect.notify.ReminderSettings
+import net.techsquare.dotconnect.ui.Appearance
 import net.techsquare.dotconnect.ui.DotConnectTheme
 import net.techsquare.dotconnect.ui.HomeActions
 import net.techsquare.dotconnect.ui.HomeScreen
@@ -57,30 +65,39 @@ class ScreensTest {
             todo("c", "READMEを直す"),
         ),
         rows = emptyList(),
-        milestones = listOf(Item("m", "milestone", 1, mapOf("title" to "検索リニューアル", "status" to "active", "targetDate" to "2027-01-03", "description" to ""))),
+        milestones = listOf(Item("m", "milestone", 1, mapOf("title" to "検索リニューアル", "status" to "active", "targetDate" to "2027-01-03", "description" to "絞り込みと並び順を作り直す", "color" to "#2563eb"))),
         offline = true,
     )
 
+    private var appearance by mutableStateOf(Appearance.Light)
+
     private fun show(draft: Draft? = null) = compose.setContent {
-        DotConnectTheme {
-            HomeScreen(snapshot, "me@example.com", draft, null, ReminderSettings(true, LocalTime.of(8, 0)), object : HomeActions {
+        DotConnectTheme(appearance) {
+            HomeScreen(snapshot, "me@example.com", draft, null, ReminderSettings(true, LocalTime.of(8, 0)), appearance, object : HomeActions {
                 override fun write(writes: List<Write>) { this@ScreensTest.writes += writes }
                 override fun add(title: String, description: String, today: Boolean) { added += Triple(title, description, today) }
                 override fun openDraft(draft: Draft?) { this@ScreensTest.draft = draft }
                 override fun messageShown() {}
                 override fun related(todo: Item) = flowOf(listOf(Item("l", "comment", 1, mapOf("body" to "ログ1", "createdAt" to "2026-12-22 01:00:00"))))
                 override fun saveReminder(settings: ReminderSettings) = Reminder.save(context, settings)
+                override fun saveAppearance(appearance: Appearance) {
+                    Appearance.save(context, appearance)
+                    this@ScreensTest.appearance = appearance
+                }
                 override fun signOut() {}
             })
         }
     }
 
     /** SCREENSHOT_DIR を指定したときだけ、見た目の確認用に画像を残す。 */
-    private fun screenshot(name: String) {
+    private fun screenshot(name: String, containing: String = "設定") {
         val dir = System.getenv("SCREENSHOT_DIR") ?: return
-        File(dir, "$name.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
+        // シートは別ウィンドウなので、captureToImage ではなく中身を直接描く。
+        val node = compose.onNode(isRoot() and hasAnyDescendant(hasText(containing))).fetchSemanticsNode()
+        val view = (node.root as ViewRootForTest).view
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { view.draw(Canvas(bitmap)) }
+        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun completesFromTodayList() {
@@ -95,7 +112,7 @@ class ScreensTest {
     @Test fun addsToTodayFromTodoList() {
         show()
         compose.onNodeWithText("TODO").performClick()
-        compose.onNodeWithText("期限 2026-12-20(超過)").assertExists()
+        compose.onNodeWithText("12/20 (3日超過)").assertExists()
         screenshot("todos")
         compose.onNodeWithText("検索").performTextInput("readme")
         compose.onNodeWithText("請求書を送る").assertDoesNotExist()
@@ -107,6 +124,7 @@ class ScreensTest {
     @Test fun editsTodo() {
         show()
         compose.onNodeWithText("検索APIにページネーション情報を含める").performClick()
+        screenshot("edit", "保存")
         compose.onNodeWithText("説明").performTextInput("詳細")
         compose.onNodeWithText("保存").performClick()
         val saved = writes.single().data
@@ -118,6 +136,19 @@ class ScreensTest {
         compose.onNodeWithText("追加").performClick()
         assertEquals(listOf(Triple("記事の題", "https://example.com/", false)), added)
         assertNull(draft)
+    }
+
+    @Test fun appearanceCanBeChosen() {
+        show()
+        for ((tab, file) in listOf("設定" to "settings", "目標" to "milestones", "TODO" to "todos", "今日" to "today")) {
+            // 期日のバッジにも「今日」がある。タブは最後。
+            compose.onAllNodesWithText(tab).onLast().performClick()
+            if (tab == "設定") compose.onNodeWithText("ダーク").performClick()
+            screenshot("dark-$file")
+        }
+        assertEquals(Appearance.Dark, Appearance.load(context))
+        compose.onNodeWithText("検索APIにページネーション情報を含める").performClick()
+        screenshot("dark-edit", "保存")
     }
 
     @Test fun reminderCanBeTurnedOff() {

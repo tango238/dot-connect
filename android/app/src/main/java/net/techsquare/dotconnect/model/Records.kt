@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 // 「何を表示するか」「何を書き込むか」を決める純粋な処理。Firestore も画面も
 // 触らない。規則は Web 画面の mobile/src/lib/model.js と、レコードの形は Mac の
@@ -157,4 +158,20 @@ fun dueSummary(todos: List<Item>, day: LocalDate): DueSummary {
     val open = sortTodos(todos.filter { !it.done && it.dueDate != null })
     val today = day.toString()
     return DueSummary(open.filter { it.dueDate!! < today }, open.filter { it.dueDate == today })
+}
+
+enum class DueLevel { Overdue, Soon, Normal }
+
+/** 期日のバッジ。文言はデスクトップ版の public/js/lib/dueBadge.js と同じ。 */
+fun dueBadge(todo: Item, day: LocalDate): Pair<String, DueLevel>? {
+    val due = todo.dueDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+    val monthDay = "${due.monthValue}/${due.dayOfMonth}"
+    if (todo.done) return monthDay to DueLevel.Normal
+    val days = ChronoUnit.DAYS.between(day, due)
+    return when {
+        days < 0 -> "$monthDay (${-days}日超過)" to DueLevel.Overdue
+        days == 0L -> "今日" to DueLevel.Soon
+        days == 1L -> "明日" to DueLevel.Soon
+        else -> monthDay to DueLevel.Normal
+    }
 }
