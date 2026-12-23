@@ -2,6 +2,7 @@ import type { RexCompatibilityMonitor } from '../rex/compatibility'
 import type { Database } from 'bun:sqlite'
 import type { ExecFn } from '../rex/exec'
 import type { RexClient } from '../rex/rexClient'
+import type { CloudSync } from '../cloud/cloudSync'
 import type { CalendarSync } from '../services/calendarSync'
 import type { Capabilities } from '../services/capabilitiesService'
 
@@ -16,6 +17,8 @@ export interface AppDependencies {
   // Google カレンダー(iCal 非公開 URL)の取得と予定のキャッシュ。ルートと
   // server.ts の定期取得が同じインスタンスを見る必要があるのでここに置く。
   readonly calendar: CalendarSync
+  // Firestore との同期。接続コードを登録するまでは何もしない。
+  readonly cloudSync: CloudSync
   readonly exec: ExecFn
   // process.platform, injected so capabilities detection (and anything else
   // gating rex-dependent behavior) stays testable rather than reading the

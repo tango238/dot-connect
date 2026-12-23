@@ -4,6 +4,7 @@ import type { ExecFn } from '../../src/rex/exec'
 import type { CreatedWorkspace, RexAgentStatus, RexClient, RexSnapshot } from '../../src/rex/rexClient'
 import type { AppDependencies } from '../../src/api/dependencies'
 import { createApiRoutes } from '../../src/api/routes'
+import { createCloudSync } from '../../src/cloud/cloudSync'
 import { createCalendarSync } from '../../src/services/calendarSync'
 
 export interface FakeRexClient extends RexClient {
@@ -176,6 +177,7 @@ export function createRawTestApp(overrides: Partial<AppDependencies> = {}): RawT
     rex,
     // 既定ではネットワークに出ない(URL を設定したテストだけ fetch を差し込む)。
     calendar: createCalendarSync({ db, fetch: async () => new Response('offline', { status: 503 }) }, { zone: 'Asia/Tokyo' }),
+    cloudSync: createCloudSync(db),
     exec,
     platform: 'darwin',
     rexBin: 'rex',

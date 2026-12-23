@@ -7,6 +7,7 @@ desktop/src-tauri/target/
 desktop/src-tauri/binaries/
 desktop/src-tauri/gen/
 coverage/
+mobile/dist/
 
 # local data
 *.db
@@ -21,6 +22,11 @@ coverage/
 docs/superpowers/
 .claude/settings.local.json
 .playwright-mcp/
+
+# Firebase(どのプロジェクトに載せるかは人ごとに違う)
+.firebaserc
+.firebase/
+*-debug.log
 
 # OS / editor / env
 .DS_Store

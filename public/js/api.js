@@ -146,6 +146,12 @@ export const api = {
   deleteCalendar: (id) => request('DELETE', `/api/calendar/sources/${id}`),
   refreshOneCalendar: (id) => request('POST', `/api/calendar/sources/${id}/refresh`),
 
+  // スマホ同期(Firestore)。どれも接続の状態を返す(接続コードは返らない)。
+  cloudSyncStatus: () => request('GET', '/api/cloud-sync'),
+  connectCloudSync: (code) => request('POST', '/api/cloud-sync/connect', { code }),
+  disconnectCloudSync: () => request('POST', '/api/cloud-sync/disconnect'),
+  runCloudSync: () => request('POST', '/api/cloud-sync/run'),
+
   // 「今日やることリスト」。どれも `{ date, entries, previous }` を返す。
   getDayList: (date) => request('GET', `/api/day-list?date=${encodeURIComponent(date)}`),
   // input は { todoId } か、新しい TODO を作る { title }。

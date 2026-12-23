@@ -14,6 +14,7 @@
 import { rexCompatibilityHtml } from './lib/rexCompatibility.js'
 import { api } from './api.js'
 import { buildSettingsRows } from './lib/settingsInfo.js'
+import { cloudSyncHtml } from './lib/cloudSyncInfo.js'
 import { getState, setState, subscribe } from './state.js'
 import { $, escapeHtml, toast, toastError, toastWarning, twoStepConfirm } from './utils.js'
 
@@ -38,6 +39,40 @@ let installingSkill = false
 let rexInfo = null
 let checkingRex = false
 let rexError = ''
+// スマホ同期の状態(GET /api/cloud-sync)。null は未取得。
+let cloudSync = null
+let cloudSyncError = ''
+let cloudSyncBusy = false
+
+function renderCloudSync() {
+  const host = $('#settings-cloud-sync')
+  if (host) host.innerHTML = cloudSyncHtml(cloudSync, cloudSyncBusy, cloudSyncError)
+}
+
+async function runCloudSync(call, message) {
+  if (cloudSyncBusy) return
+  cloudSyncBusy = true
+  cloudSyncError = ''
+  renderCloudSync()
+  try {
+    cloudSync = await call()
+    if (message && !cloudSync.error) toast(message)
+  } catch (err) {
+    cloudSyncError = err.message
+  } finally {
+    cloudSyncBusy = false
+    renderCloudSync()
+  }
+}
+
+function connectCloudSync() {
+  const code = $('#settings-cloud-code')?.value.trim() ?? ''
+  if (!code) {
+    toastError('接続コードを貼り付けてください')
+    return
+  }
+  void runCloudSync(() => api.connectCloudSync(code), 'スマホ同期に接続しました')
+}
 
 function renderRex() {
   const host = $('#settings-rex')
@@ -372,6 +407,7 @@ function renderDialog() {
     <div id="settings-upload-dir-row" class="settings-section"></div>
     <div id="settings-idle-recap-row" class="settings-section"></div>
     <div id="settings-calendar-row" class="settings-section"></div>
+    <section id="settings-cloud-sync" class="settings-section" aria-live="polite"></section>
     <div id="settings-skill-row" class="settings-section"></div>
     <section id="settings-rex" class="settings-section" aria-live="polite"></section>
     <div class="modal-footer">
@@ -381,6 +417,7 @@ function renderDialog() {
   renderIdleRow()
   renderCalendarRow()
   renderSkillRow()
+  renderCloudSync()
   renderRex()
 }
 
@@ -413,6 +450,7 @@ export function openSettingsDialog() {
   renderDialog()
   void loadSettings()
   void loadCalendars()
+  void runCloudSync(api.cloudSyncStatus)
   void loadRex()
 }
 
@@ -517,6 +555,15 @@ function handleDialogClick(ev) {
     twoStepConfirm(btn, () => deleteCalendar(Number(btn.dataset.id)), { armedText: '外す？', restoreText: '🗑' })
   } else if (action === 'refresh-one-calendar') {
     refreshOneCalendar(Number(btn.dataset.id))
+  } else if (action === 'connect-cloud-sync') {
+    connectCloudSync()
+  } else if (action === 'run-cloud-sync') {
+    void runCloudSync(api.runCloudSync, '同期しました')
+  } else if (action === 'disconnect-cloud-sync') {
+    twoStepConfirm(btn, () => void runCloudSync(api.disconnectCloudSync, 'スマホ同期の接続を外しました'), {
+      armedText: '外す？',
+      restoreText: '接続を外す',
+    })
   } else if (action === 'install-skill') {
     void installSkillNow()
   } else if (action === 'open-notes-dir') {

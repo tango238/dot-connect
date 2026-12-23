@@ -118,6 +118,9 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
   登録数・投入回数・期日内完了率・リードタイム・日別の登録/完了・登録から完了が
   速かった TODO ベスト5・緊急度別/重要度別/マイルストーン別・未完了の状況を、
   開くたびに DB から集計する(下記)
+- **スマホ同期**: Firebase(無料枠)を使い、TODO・マイルストーン・今日やることリストを
+  スマホの Web 画面と双方向に同期する。設定しなければ何も送らない
+  ([docs/firebase.md](docs/firebase.md))
 - **外部連携**: 許可リスト方式のAPIトークン認証、stdio MCPサーバー
 
 ### 新規TODOの3つの作り方
@@ -361,9 +364,11 @@ src/
   rex/         # exec (ExecFn注入) / rexClient / statusSync
   services/      # dispatchService / sessionService / reportService / claudeRunner ほか
   api/           # zodバリデーション付きHonoルート、apiTokenAuth/csrf
+  cloud/         # Firestore との同期と初回移行(docs/firebase.md)
   mcp/           # MCPサーバー(stdio)。HTTP API経由でtodos/milestones/labels/workspacesとPR紐付けのみ操作
   server.ts
 public/          # 静的フロントエンド(ビルド不要の素のHTML + ESモジュール)
+mobile/          # スマホ用 Web 画面(Firebase Hosting に置く)
 desktop/         # Tauri v2 のデスクトップアプリシェルとサイドカーのビルドスクリプト
 data/            # 既定のSQLite置き場(DB本体は .gitignore 済み)
 tests/           # bun:test。rex/claude/実サーバーはすべてフェイク注入、実行しない
@@ -715,6 +720,7 @@ quarantine属性が付かないので、この操作は要らない。
 bun test               # 全テスト
 bun test --coverage    # カバレッジ付き
 bun run typecheck      # tsc --noEmit
+bun run test:firebase  # Firestore のルールと同期をエミュレータで確認(JDK 25 以上が必要)
 ```
 
 ## デモデータ

@@ -169,6 +169,21 @@ const MIGRATIONS: readonly string[] = [
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(day, todo_id)
   )`,
+  // Firestore 同期の台帳(cloud/cloudSync.ts)。手元の行と、端末をまたいで
+  // 重ならない sync_id の対応、最後に見た内容(hash)、未送信(dirty)を持つ。
+  // 元の表に列を足さないのは、接続していない人の DB を今のまま保つため。
+  // 削除した行も deleted=1 で残し、削除を相手に伝える。local_id は AUTOINCREMENT
+  // で再利用されないので、削除後も対応として残せる。
+  `CREATE TABLE IF NOT EXISTS sync_records (
+    sync_id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    local_id INTEGER NOT NULL,
+    hash TEXT NOT NULL,
+    edited_at INTEGER NOT NULL,
+    dirty INTEGER NOT NULL DEFAULT 1,
+    deleted INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(kind, local_id)
+  )`,
 ]
 
 // `backfill` runs once, right after the column is first added, so values

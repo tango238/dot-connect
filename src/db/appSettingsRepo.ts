@@ -18,3 +18,7 @@ export function set(db: Database, key: string, value: string): void {
     [key, value]
   )
 }
+
+export function remove(db: Database, key: string): void {
+  db.run('DELETE FROM app_settings WHERE key = ?', [key])
+}

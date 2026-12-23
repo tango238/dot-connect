@@ -5,6 +5,9 @@ import type { AppDependencies } from './dependencies'
 // clients reload through the existing validated read endpoints.
 export function createLiveChanges(deps: AppDependencies): { events: Handler; mutations: MiddlewareHandler } {
   const listeners = new Set<() => void>()
+  const notifyAll = () => { for (const notify of listeners) notify() }
+  // スマホなどでの変更を取り込んだときも、開いている画面を読み直させる。
+  deps.cloudSync.onApplied(notifyAll)
   const changes = () => (deps.db.query('SELECT total_changes() AS n').get() as { n: number }).n
   return {
     mutations: async (c, next) => {
@@ -13,7 +16,10 @@ export function createLiveChanges(deps: AppDependencies): { events: Handler; mut
       try { await next() } finally {
         // Also invalidate if an operation wrote before returning an error.
         // Concurrent requests can cause a harmless extra invalidation.
-        if (changes() !== before) for (const notify of listeners) notify()
+        if (changes() !== before) {
+          notifyAll()
+          deps.cloudSync.notifyLocalChange()
+        }
       }
     },
     events: (c) => {
