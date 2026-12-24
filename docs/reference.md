@@ -1,0 +1,677 @@
+# dot-connect リファレンス
+
+機能ごとの詳しい動き、設定、API、MCP、デスクトップ版のビルドをまとめています。
+使い方の概要は [README](../README.md) を見てください。
+
+## 画面
+
+| 記録 | 計画 |
+| --- | --- |
+| ![記録](images/report.png) | ![計画](images/plan.png) |
+
+| TODO の詳細 | マイルストーン |
+| --- | --- |
+| ![TODO の詳細](images/todo-detail.png) | ![マイルストーン](images/milestones.png) |
+
+| Google カレンダーの設定 |
+| --- |
+| ![Google カレンダーの設定](images/settings-calendars.png) |
+
+これらの画像は画面刷新前のものです。
+
+## 主な機能
+
+- **TODO**: 説明・緊急度/重要度・期日・予定(開始/終了時刻)・作業ディレクトリ
+  (と追加の作業ディレクトリ)・モデルを持つTODOの管理。期限切れ/最近の更新での絞り込みと並び替え、詳細
+  ダイアログ(タイトルをクリック。期日は「編集」を開かなくても詳細の期限欄で
+  選ぶとすぐ保存される。「Rex 投入」
+  の「投入先」で自動 / Rex に投入 / 自分でやる を選ぶとこれもすぐ保存される)
+- **優先順位(緊急度・重要度)**: TODO とマイルストーンの両方に、緊急度と
+  重要度をそれぞれ 1〜5 で持つ(1 が最低/未設定、5 が最高)。並び順は
+  「合計点が高い順、同点なら緊急度が高い順」で、TODO 一覧・スケジュールの
+  今日やることリストの候補・計画ページのマイルストーン・サイドバーのアクティブなマイルストーンに
+  効く。行やカードには「緊5 重3」のバッジが出る(両方 1 なら出ない)。
+  以前の 3 段階の優先度(なし/低/高)は初回起動時に緊急度 1/3/5 へ移行する
+  (`priority` 列は残るが読まれない)
+- **スケジュール**: 起動時に開く画面。1日分の「今日やることリスト」と、
+  開始・終了時刻を設定したTODOを置く0〜24時のタイムライン(下記)
+- **マイルストーン / ラベル**: マイルストーンごとの進捗表示、ラベルでの
+  グルーピング
+- **Rexへの投入**: TODO 一覧からは投入しない。今日やることリストの「▶ 投入」
+  (プロンプト・作業ディレクトリ・モデルを確認するダイアログ)か、自動投入(下記)。
+  投入は Rex 上の Claude Code / Codex CLI セッションとして動き、進捗を同期する。
+  投入先の Claude Code で pstack プラグインが有効なら、依頼文の先頭に
+  `/pstack:poteto-mode ` を付けて送る(Codex への投入と、`/` で書き始めた
+  依頼文には付けない)
+- **マイルストーンごとのセッション**: マイルストーンに入っている TODO の投入と
+  「プロンプトを作成」は、`MS#<番号> <タイトル>` という Rex のセッション1つに
+  TODO ごとのタブで並べる。TODO を完了にすると閉じるのはそのタブだけで、最後の
+  タブならセッションごと閉じる。マイルストーンの無い TODO は TODO ごとのセッション。
+- **Grill**: TODOの内容をRex上のClaude Codeとの対話で詰め、結果でタイトル・
+  説明を書き換える(下記)
+- **プロンプトから複数登録**: 「新規TODO」から、dot-connect スキル
+  (`/dot-connect`)を打ち込んだ Claude Code セッションを Rex に開き、依頼文を
+  複数のTODOに分解して登録する(下記)
+- **対応してから登録**: 「新規TODO」から、テンポラリフォルダで Claude Code を
+  Rex に開く。そこで先に作業を済ませ、最後に `/dot-connect` を呼ぶと、
+  会話を要約したタイトル・詳細で完了済みTODOとして記録する(下記)
+- **GitHub Issue の取り込み**: 「新規TODO」から、リポジトリ(`owner/repo` か
+  GitHub の URL)を指定して Issue 一覧を `gh` で取得し、選んだ Issue を TODO
+  として登録する(下記)
+- **Rex セッションからの紐づけ**: Rex 上で動いている Claude Code から
+  `/dot-connect` スキル(MCP `link_todo_session` / `POST /api/todos/:id/session`)で、
+  そのセッションを TODO の Rex セッションとして紐づける。以後は投入した
+  セッションと同じ扱い(「セッションを開く」・状態同期・完了時のclose)
+- **添付ファイル**: TODOへのファイル添付と、投入時に含める添付の選択
+- **作業ログ**: TODOごとのコメント(作業ログ)
+- **PullRequest紐付け**: GitHub PRのURLをTODOに紐付け、`gh` でタイトル・状態を
+  取得。openなPRを持つTODOは「レビュー待ち」として表示
+- **記録**: 週ごとの完了の記録と統計のダッシュボード。完了した TODO の一覧・完了数・
+  登録数・投入回数・期日内完了率・リードタイム・日別の登録/完了・登録から完了が
+  速かった TODO ベスト5・緊急度別/重要度別/マイルストーン別・未完了の状況を、
+  開くたびに DB から集計する(下記)
+- **外部連携**: 許可リスト方式のAPIトークン認証、stdio MCPサーバー
+
+### 新規TODOの3つの作り方
+
+「＋ 新規TODO」を押すとメニューが開き、いずれかを選ぶ。
+
+- **1件を入力して登録**: 従来のフォーム。タイトル・説明・マイルストーン・
+  緊急度・重要度・期日・作業ディレクトリ・モデルを入力して1件作る。作業が
+  複数のディレクトリにまたがるなら、作業ディレクトリの下の「追加の作業
+  ディレクトリ」に1行に1つ書く(登録済みの作業ディレクトリから足すこともできる)。
+  投入時は作業ディレクトリで起動し、追加の分は Claude Code / Codex に
+  `--add-dir` で渡す。投入ダイアログと自動投入の確認にも全部並ぶ。
+  追加のディレクトリが Claude Code でまだ信頼されていないと起動時の確認で
+  止まるので、そのディレクトリで一度 `claude` を起動して信頼しておく
+  (止まったときは投入が失敗し、その旨を表示する)
+- **GitHub Issue から取り込み**: リポジトリを `owner/repo` か GitHub の URL
+  (リポジトリ・Issue・ファイルのどれでもよい)で指定し、「一覧を取得」で
+  `gh issue list` の結果(状態 Open/Closed/すべて、`gh` の検索構文で絞り込み可、
+  最大200件)を一覧する。チェックした Issue が「取り込む」で1件ずつ TODO になる
+  (`gh issue view` で取り込み時点の内容を読む)。タイトルは Issue のタイトル、
+  説明は1行目が Issue の URL、空行を挟んで Issue 本文(TODO の上限 200/4000
+  文字に収まるよう末尾を切る)。ダイアログ下部で選んだマイルストーン・緊急度・重要度・
+  作業ディレクトリ・モデルは取り込む全件に付く。説明に同じ Issue の URL を
+  持つ未完了 TODO があるものは「取り込み済み」としてチェックできない(その
+  TODO が完了済みなら再取り込みできる)。一部の Issue だけ失敗したときは
+  取り込めた分は登録し、失敗した番号と `gh` の理由をトーストで出して、失敗分を
+  チェックしたままダイアログを残す。`gh` が未インストール/未認証なら一覧の
+  取得時にその理由が表示される。一度一覧したリポジトリはブラウザに記憶し
+  (最大8件)、次回の入力候補になる。
+- **プロンプトから複数登録**: dot-connect が Rex にワークスペースを作り、
+  スキルの記録ファイル置き場(`~/.local/dot-connect/notes`、
+  `DOT_CONNECT_NOTES_DIR`)を作業ディレクトリにして Claude Code を起動し、入力欄に
+  `/dot-connect ` とだけ打ち込んで止める。タブとターミナルを前に出すので、
+  続けて依頼文を入力して送信すると、スキルが TODO への分解・マイルストーンの
+  提案・登録まで進める。初回だけ出る Claude Code のフォルダ信頼確認は
+  dot-connect 自身のディレクトリなので自動で承認する。このセッションは TODO に
+  属さないため DB には記録しない。終わったらユーザーが閉じる。
+  スキルが未インストール(設定の「スキルをインストール」)のときは選べない。
+- **対応してから登録**: ちょっとプロンプトで片付けた作業も TODO の記録に残す
+  ためのもの。dot-connect が OS の一時ディレクトリに `dot-connect-adhoc-XXXX` を作り
+  (目印の `.dot-connect-adhoc` を置く)、そこを作業ディレクトリにして Claude Code を
+  起動する。入力欄には何も打たない。作業が済んだらそのセッションで `/dot-connect`
+  (引数にタイトルのヒントを添えてもよい)を呼ぶと、スキルが目印を見て
+  それまでの会話を要約し、タイトルと詳細(背景・やったこと・結果・残課題)を
+  作って TODO を登録し、完了にする(承認待ちはしない。直したければそのまま
+  頼めば直す)。セッションは TODO に紐づけないので、完了にしてもワークスペースは
+  閉じない。一時ディレクトリは dot-connect からは消さない。
+
+### 投入の worktree
+
+作業ディレクトリが git リポジトリのときは、その作業ツリーを直接使わず、
+TODO 専用の worktree でエージェント(Claude Code / Codex)を起動する。
+
+1. `git ls-remote --symref origin HEAD` で `origin` のデフォルトブランチを調べる
+   (手元の `origin/HEAD` は使わない)
+2. そのブランチを `git fetch` し、そこから `dc/todo-<id>` を切る(upstream は
+   付けない)
+3. `~/.local/dot-connect/worktrees/<リポジトリ名>-<ハッシュ>/todo-<id>`
+   (`DOT_CONNECT_WORKTREE_DIR`)に worktree を作って Rex で開く。作業
+   ディレクトリがサブディレクトリなら、worktree 内の同じ場所で開く
+
+- 同じ TODO を投入し直すと、同じ worktree の続きから始める(fetch しない)
+- `origin` が無い・つながらないなど、途中で失敗したら投入を中止する。元の
+  作業ディレクトリでは実行しない。今回作った worktree は片付ける
+- 投入できた worktree とブランチは、TODO を完了・削除しても残す。不要になったら
+  `git worktree remove <パス>` と `git branch -d dc/todo-<id>` で消す
+- git で管理していないファイル(`.env`、`node_modules` など)は worktree に
+  入らない
+- git リポジトリでない作業ディレクトリは、そのまま使う。Grill は worktree を
+  使わない
+- 追加の作業ディレクトリも、作業ディレクトリの次に1つずつ同じ手順で用意する。
+  同じリポジトリのディレクトリ同士は1つの worktree を共有する(その中の同じ
+  場所を渡す)。worktree を使ったときは、依頼文の末尾に「元のパス → 作業する
+  パス」の対応表を付けて送る(プロンプト履歴には残さない)。どれかの用意や
+  起動に失敗したら、今回作った worktree を新しい順に片付ける
+
+### スケジュール(1日の予定)
+
+サイドバーの「スケジュール」は、Google カレンダーの日表示のように**1日分だけ**を
+表示する。← → と日付入力で日を移動し、「今日」で戻る。
+
+- **今日やることリスト(上段)**(`GET/POST /api/day-list`、`PUT …/order`、
+  `DELETE …/:id`): 日ごとの実行順。タイトルを入力し「追加」を押して新しい TODO を
+  作るか(Enter では作らない)、候補(期限超過・前回の未完了・その他。検索で絞れる)の「＋」で足す。
+  **期日がその日の TODO は自動で載り**、✕で外すとその日は戻らない(TODO は
+  消えない)。行の ✔ で完了にする。カレンダーの終日予定はリストの下に出る。
+- **行の操作(今日のみ)**: 「プロンプトを作成」(Grill)→「Grilled」、「▶ 投入」、
+  「セッションを開く」。Grilled していない TODO もリストに入れて手動で投入できる。
+- **自動投入(auto mode)**: 今日のリストの「自動投入」を有効にすると、上から順に
+  1 件ずつ Rex への投入を提案する。候補は未完了・セッション無し・「Rex」の印・
+  作業ディレクトリありの TODO だけ。投入は**必ず確認ダイアログで許可をもらって
+  から**行う。「今回はスキップ」はその起動中だけ飛ばし、「自動投入を止める」で
+  無効になる。どのページを見ていても提案は出る(30 秒おきにリストを読み直す)。
+  設定は `autoRunEnabled`(`GET/PATCH /api/settings`)。
+- **実績**: タイムラインには予定と並べて、実際の実行状況(開始〜完了、実行中は
+  今まで)を斜線のブロックで出す。開始は最初の投入・セッションの紐づけで自動で
+  記録され、自分でやる TODO は今日のリストの「▶ 開始」で記録する
+  (`POST /api/todos/:id/start`。`started_at` は最初の1回だけ入る)。
+- **タイムライン(下段)**: 0〜24時のグリッド。TODOの**予定**(開始時刻・終了
+  時刻、`scheduledStart` / `scheduledEnd`)をブロックとして置く。重なる予定は横に
+  並べ、今日を表示しているときは現在時刻の線を引く。ブロックのクリックで詳細
+  ダイアログ。
+- **予定を入れる**: 時間帯をクリックすると、その時刻から1時間の予定を入れる
+  フォームが開く。既存の未完了TODOを選ぶか、タイトルを入力し、「予定に入れる」を
+  押す(Enter では入らない。Escape で閉じる)。
+  TODOの新規フォーム・詳細ダイアログの編集でも「予定」(日付・開始・終了)を
+  設定でき、終了を空にすると開始の1時間後になる。
+
+予定は期日とは独立した値で、期日は締切、予定は「いつ取り組むか」。値は
+`YYYY-MM-DDTHH:MM` のローカル時刻(タイムゾーン無し)で、開始と終了は必ず
+ペアで指定し、同じ日・開始<終了でなければ 400 になる。両方 `null` で予定を外す。
+
+#### Google カレンダーの予定を重ねる
+
+設定(⌘,)の「Google カレンダー」に、名前と、Google カレンダー側の「設定」→
+対象のカレンダー →「iCal 形式の非公開 URL」を入れて追加すると、その
+カレンダーの予定がスケジュール画面に重なる。複数登録でき、カレンダーごとに
+色を持つ(追加順にパレットから割り当て、色をクリックして変えられる)。
+OAuth や Google Cloud の設定は要らない。
+
+- 時刻のある予定はタイムラインにそのカレンダーの色の斜線ブロックとして並ぶ
+  (TODO の予定と重なれば横に並ぶ)。終日の予定は上段の「期日」欄にカレンダー
+  名のタグ付きで出る。どちらも読み取り専用で、クリックしても何も起きない。
+  タイムラインの上にはカレンダーごとのタグ(その日の件数、失敗していれば
+  その理由)と「更新」が並ぶ。
+- サーバーが起動時と 15 分ごとに取り直す(`POST /api/calendar/refresh` /
+  タイムライン上の「更新」で即時)。取れた ICS は DB に残すので、再起動直後や
+  オフラインでも前回の予定が出る。Google 側のフィード更新には数分〜数時間の
+  遅れがあり、「いま入れた予定がすぐ出る」とは限らない。
+- 繰り返し予定(RRULE、移動・削除した回を含む)は ical.js で展開する。展開は
+  今日の 90 日前〜365 日後の窓で行い、窓の外の日は「同期の範囲外」と出る。
+  時刻は TZID / UTC / VTIMEZONE を解決してローカル壁時計に直す。日をまたぐ
+  予定はその日の分だけに切る(`00:00` / `24:00`)。
+- 非公開 URL は実質的な認証情報(URL を知っていれば誰でも予定を読める)。
+  `calendars` テーブルに保存し、ログにもエラーメッセージにも出さない。
+  `GET /api/calendar/events?date=YYYY-MM-DD`(`{ status, events }`、各予定に
+  `calendarId` / `calendarName` / `color`)、`POST /api/calendar/refresh`、
+  一覧の管理 `GET/POST /api/calendar/sources`・`PATCH/DELETE /api/calendar/sources/:id`・
+  `POST /api/calendar/sources/:id/refresh` はブラウザ UI 専用で、API トークン
+  では届かない。カレンダーを外すとキャッシュも消える。最初の版の URL 1 本の
+  設定は、起動時に 1 件目のカレンダーとして自動で移される。
+
+### 記録ページ
+
+サイドバーの「記録」にある、完了の記録のページ。「記録」の横の
+「✓ N」は今日(見ている人のローカル日付)完了にした TODO の数で、1 件以上ならアクセント色になる。
+月曜始まりの 1週間が単位で、← → と「今週」で週を移動できる(→ は今週まで)。
+
+- **統計**(`GET /api/reports/weekly/stats`): 保存せず、開くたび・TODO が
+  動くたびに DB から集計し直すので常に最新。完了と登録のバランス(ドーナツ)、
+  完了数・登録数・Rex 投入回数(それぞれ前週比)、期日内に完了した割合、
+  マイルストーン関連率、登録→完了のリードタイム(中央値・平均)、日別の登録/
+  完了の棒グラフ、登録から完了が速かった TODO ベスト5(クリックで詳細)、
+  完了の緊急度別・重要度別・マイルストーン別の内訳、未完了の状況(残り・期限切れ・
+  この週が期日)。日付の境界はローカル暦。先頭には、その週に完了した TODO を
+  新しい順に並べた**完了の記録**が出る。
+
+### Grill(TODOを対話で詰める)
+
+「プロンプトを作成」ボタンを押すと、dot-connect が一時ディレクトリ
+`<DBファイルのあるディレクトリ>/grill/todo-<id>` を作り、`TODO.md`(現在の
+タイトルと説明)とインタビュー手順書 `GRILL.md` を置いて、そこを作業
+ディレクトリにした Rex セッションで Claude Code を起動する。Claude は
+`GRILL.md` に従って、TODO の前提が書かれないまま残らないところまでユーザーに
+質問を重ね、合意できたら同じディレクトリに `GRILLED.md` を書く。Grill の
+セッションは TODO の Rex セッションとして扱われる(「セッションを開く」・
+削除時のガードがそのまま効く)が、投入履歴には数えない。Grill 中の
+TODO は投入できない。
+
+インタビューが終わったら「Grilled」を押す。`GRILLED.md` を読んで TODO の
+タイトルと説明を置き換え、セッションを閉じて一時ディレクトリを消す。
+`GRILLED.md` がまだ無ければ、セッションに今すぐ書くよう促して最大90秒待つ。
+それでも無ければ 409 で、もう一度押してもらう。セッションが結果を書かずに
+終わっていれば Grill を取り消す。TODO を完了・削除したときも一時ディレクトリは
+消える。
+
+`GRILLED.md` の形式(1行目が見出し、空行のあとが説明。上限は通常のTODOと同じ
+タイトル200文字・説明4000文字):
+
+```markdown
+# <新しいタイトル(1文で、それだけで指示として通じるもの)>
+
+## 背景
+## やること
+## 決めたこと
+## 完了条件
+## 注意点
+```
+
+Grill の Claude Code は `claude --permission-mode acceptEdits` で起動する
+(TODO にモデルが設定されていれば `--model` も付く。`codex` の TODO でも Grill は
+Claude Code の既定モデルで行う)。編集の自動承認が効くのは dot-connect が
+持つこの一時ディレクトリの中だけで、`GRILLED.md` を確認なしに書かせるための
+もの。
+
+## 環境変数
+
+| 変数 | 既定値 | 説明 |
+| --- | --- | --- |
+| `PORT` | `5757` | HTTPサーバーのポート |
+| `DB_PATH` | `<リポジトリルート>/data/dot-connect.db`(絶対パス) | SQLiteファイルパス |
+| `REX_BIN` | Rex.app が入れる CLI（無ければ PATH の `rex`） | rex CLIのパス |
+| `CLAUDE_BIN` | `claude` | claude CLIのパス |
+| `CODEX_BIN` | `codex` | Codex CLIのパス(モデルに `codex` を選んだ投入で使う) |
+| `GH_BIN` | `gh` | GitHub CLIのパス。TODOに紐付けたPRのタイトル・状態の取得と、GitHub Issue の一覧・取り込み(`gh issue list` / `gh issue view`)に使う(いずれも読み取り専用)。未インストール/未認証でもPR URLの登録自体は成功し、取得できなかった理由がそのPRに記録される。Issue の一覧はその理由を表示して失敗する |
+| `HOST` | `127.0.0.1` | バインドアドレス。loopback (`127.0.0.1`/`localhost`/`::1`) 以外に変更する場合は `DOT_CONNECT_API_TOKEN` の設定が必須(未設定だと起動を拒否する) |
+| `DOT_CONNECT_API_TOKEN` | (未設定) | 外部からのAPIアクセス用トークン。未設定ならAPIトークン認証は無効(従来どおりブラウザの同一オリジンアクセスのみ) |
+| `DOT_CONNECT_ALLOWED_MODELS` | `opus,sonnet,haiku,fable,codex` | TODOの`model`(投入時に使うClaude Codeのモデル。`codex` だけは特別で、Claude Codeの代わりにCodex CLIを起動する)に指定できる値のカンマ区切り許可リスト。ここに無い値はTODOの作成/更新/投入で400になる |
+| `STATIC_DIR` | `<リポジトリルート>/public`(絶対パス) | 静的フロントエンドの配信元。相対パスはリポジトリルート基準で絶対化される |
+| `DOT_CONNECT_DESKTOP` | (未設定) | デスクトップアプリのシェルがサイドカー起動時に設定する。stdinのEOFで自己終了するようになるため、通常は手で設定しない |
+| `DOT_CONNECT_MCP_BIN` | (未設定) | 同梱MCPサーバーのバイナリパス。デスクトップアプリのシェルが設定し、設定ダイアログの「MCP登録コマンド」に使われる |
+| `DOT_CONNECT_NOTES_DIR` | `~/.local/dot-connect/notes` | dot-connect スキルの記録ファイル(`workspaces.md` / `models.md` / `history.md`)の置き場所 |
+| `DOT_CONNECT_WORKTREE_DIR` | `~/.local/dot-connect/worktrees` | [投入の worktree](#投入の-worktree) を作る場所 |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | 設定ダイアログからスキルをインストールする先(`<ここ>/skills/dot-connect/SKILL.md`) |
+
+`DB_PATH` の既定値はカレントディレクトリに依存しない絶対パスに解決される
+(`src/config.ts` 自身のファイル位置からリポジトリルートを求め、そこからの
+絶対パスにする)。どのディレクトリから `bun run src/server.ts` を起動しても
+常に同じDBファイルを見るため、起動場所の違いでデータが消えたように見える
+事故を防いでいる。`DB_PATH` を明示的に指定する場合、絶対パスならそのまま、
+相対パスならリポジトリルート基準で絶対化される(cwd基準ではない)。起動時に
+実際に使用しているDBパスは stderr のログ(`Using database at ...`)で確認できる。
+親ディレクトリ(既定では `data/`)が存在しない場合は起動時に自動作成される。
+
+## ディレクトリ構成
+
+```
+src/
+  config.ts, logger.ts
+  db/            # bun:sqlite マイグレーション + リポジトリ (todos/milestones/labels/workspaces/reports ほか)
+  rex/         # exec (ExecFn注入) / rexClient / statusSync
+  services/      # dispatchService / sessionService / reportService / claudeRunner ほか
+  api/           # zodバリデーション付きHonoルート、apiTokenAuth/csrf
+  mcp/           # MCPサーバー(stdio)。HTTP API経由でtodos/milestones/labels/workspacesとPR紐付けのみ操作
+  server.ts
+public/          # 静的フロントエンド(ビルド不要の素のHTML + ESモジュール)
+desktop/         # Tauri v2 のデスクトップアプリシェルとサイドカーのビルドスクリプト
+data/            # 既定のSQLite置き場(DB本体は .gitignore 済み)
+tests/           # bun:test。rex/claude/実サーバーはすべてフェイク注入、実行しない
+```
+
+## 外部からのAPIアクセス(APIトークン)
+
+`DOT_CONNECT_API_TOKEN` を設定すると、`Authorization: Bearer <token>` ヘッダを
+持つリクエストがブラウザの同一オリジン制限(CSRF)なしにAPIへアクセスできる
+ようになる。ただし**アクセスできるのは todos / milestones / labels /
+workspaces の CRUDエンドポイント、TODOのPR紐付け
+(`/api/todos/:id/pull-requests` 配下)、Rex セッションの紐付け/解除
+(`POST`/`DELETE /api/todos/:id/session`)、`GET /api/models` のみ**(許可リスト
+方式。新しいエンドポイントが増えても、このリストに明示的に追加しない限り
+外部トークンからは使えない)。
+
+**意図的に外部トークンからは使えないエンドポイント**(実行コスト・RCEリスク
+があるため):
+- `POST /api/todos/:id/dispatch`(任意のディレクトリで任意のプロンプトの
+  Claude Codeセッションを起動する。実質的にRCE)
+- `POST /api/todos/:id/open-session`(Rex.app を前に出す。
+  なお紐付けだけを行う `POST /api/todos/:id/session` は起動を伴わないので許可している)
+- `POST /api/todos/:id/grill` / `POST /api/todos/:id/grilled`(Claude Code
+  セッションの起動・終了)
+- `POST /api/herdr/sync`
+- `GET /api/github/issues` / `POST /api/github/issues/import`(サーバー上の
+  `gh` で GitHub に問い合わせる)
+
+トークンが間違っている場合は401、許可されていないエンドポイントを叩いた
+場合は403が返る。トークンが正しい場合、Originが不正でも(=ブラウザ以外の
+クライアントでも)アクセスできる。
+
+### バインドアドレスによる挙動の違い(重要)
+
+- **`HOST=127.0.0.1`(既定、loopback)の場合**: 従来どおり、このマシン上の
+  プロセスしか到達できない前提の脅威モデルのまま。トークンを送らないリクエ
+  ストは(ブラウザと同じ)Origin/Sec-Fetch-Siteベースの同一オリジンチェック
+  にフォールバックする。
+- **`HOST` を loopback 以外(`0.0.0.0` など)に変更した場合**: **`/api/*` への
+  全リクエスト(GETを含む)で有効なトークンが必須になる。** `Authorization`
+  ヘッダが無ければ即401。Origin/Sec-Fetch-Siteは非loopback時には信頼しない
+  ——これらはブラウザ以外のクライアントが自由に詐称できるヘッダであり、
+  ネットワーク越しに到達できる相手には偽装される前提で扱う必要があるため。
+  そもそも `DOT_CONNECT_API_TOKEN` が未設定だと起動そのものを拒否する(前述)。
+- **ブラウザUI(`public/` の静的配信)は非loopback時には配信されない。**
+  SPAはAPIトークンを安全に保持できないため、非loopbackでUIだけ配信しても
+  結局どのAPIも呼べない。中途半端に見せるよりも配信自体を止める設計にして
+  いる。非loopback時に `/` 等へアクセスすると404
+  (`ブラウザUIは非loopbackバインドでは配信されません`)が返る。
+
+### 設定手順
+
+```bash
+# ランダムなトークンを生成する例
+export DOT_CONNECT_API_TOKEN=$(openssl rand -hex 32)
+bun run src/server.ts
+```
+
+起動ログに `APIトークン認証: 有効` と出れば設定完了。以降、以下のように
+アクセスできる:
+
+```bash
+curl -H "Authorization: Bearer $DOT_CONNECT_API_TOKEN" http://127.0.0.1:5757/api/todos
+```
+
+LAN上の別ホストからアクセスしたい場合は `HOST=0.0.0.0` などを設定するが、
+その場合 `DOT_CONNECT_API_TOKEN` の設定が**必須**になる(未設定だと起動時に
+エラーで拒否される)上、**ブラウザUIは配信されなくなり、すべてのリクエスト
+にトークンが必要になる**(上記参照)。LANからはAPI/MCP経由でのみ利用する
+運用を前提とすること。
+
+### API変更の画面への反映
+
+ローカルのブラウザ／デスクトップUIは `GET /api/events` のSSE通知を受け、
+API/MCP経由の変更をRexセッションの有無に関係なく一覧と件数へ反映する。
+編集フォームやダイアログを開いている間は入力保護のため反映を保留し、閉じた
+後に最新状態を取得する。切断後の再接続時にも再取得する。この通知経路は
+ローカルUI専用で、APIトークンの許可リストには含めない。
+
+## Claude Code スキル(dot-connect)
+
+`skills/dot-connect/SKILL.md` は、依頼文を複数のTODOに分解して dot-connect に
+登録する Claude Code スキル。タイトル・詳細・LLMモデル・作業ディレクトリを提案し、
+ユーザーが承認してから登録する(MCP が登録されていれば MCP、無ければ HTTP API を使う)。
+
+- **インストール**: 設定ダイアログの「dot-connect スキル」→「インストール」。
+  `~/.claude/skills/dot-connect/SKILL.md` に書き出される(サーバーに埋め込んだ同梱版)。
+- **記録**: スキルは `~/.local/dot-connect/notes/` の `workspaces.md`(作業ディレクトリの
+  使い分け)・`models.md`(モデルの選び方)を読んで提案し、登録結果を `history.md` に追記、
+  ユーザーが直したモデル/ディレクトリはルールとして書き足す。設定ダイアログの
+  「Finderで開く」で開いて直接編集できる(macOS のみ)。
+- **Rex セッションからの紐づけ**: Rex のペイン内で動いている Claude Code で
+  「このセッションを TODO #12 に紐づけて」「いまの作業を TODO にしてこのセッションを
+  紐づけて」と言うと、スキルがそのセッション(Rex が端末のプロセスに渡す
+  `REX_BLOCK`)を TODO の Rex
+  セッションとして登録する(MCP なら `link_todo_session`、無ければ
+  `POST /api/todos/:id/session`)。既に別の TODO に紐づいている・TODO が別の生きた
+  セッションを持つ、などで断られたときは理由を伝えて止まり、ユーザーが
+  許したときだけ `unlink_todo_session` で紐づけを外してやり直す。
+
+## MCPサーバー
+
+`src/mcp/server.ts` は dot-connect の HTTP API を叩く stdio MCPサーバー。
+DBを直接は触らず、既存のバリデーション・エラーメッセージをそのまま利用する。
+
+### 環境変数
+
+| 変数 | 既定値 | 説明 |
+| --- | --- | --- |
+| `DOT_CONNECT_URL` | `http://127.0.0.1:5757` | dot-connectサーバーの接続先 |
+| `DOT_CONNECT_API_TOKEN` | (未設定) | dot-connectサーバー側と同じトークン。サーバー側で設定している場合は必須 |
+
+### Claude Code への登録手順
+
+```bash
+claude mcp add dot-connect \
+  --env DOT_CONNECT_URL=http://127.0.0.1:5757 \
+  --env DOT_CONNECT_API_TOKEN=<サーバーに設定したトークン> \
+  -- bun run --cwd /path/to/dot-connect mcp
+```
+
+(または `bun run /path/to/dot-connect/src/mcp/server.ts` を直接指定してもよい。
+`package.json` に `"mcp": "bun run src/mcp/server.ts"` スクリプトを用意してある。)
+
+登録後、`claude mcp list` で `dot-connect` が表示されることを確認する。
+
+### 利用可能なツール
+
+- TODO: `list_todos`(status/milestoneIdで絞り込み、各TODOに`workspacePath`・
+  `additionalWorkspacePaths`・`model`を含む)、`create_todo`、`update_todo`(title/description/
+  milestoneId/dueDate/scheduledStart/scheduledEnd/workspacePath/additionalWorkspacePaths/model)、
+  `complete_todo`、`reopen_todo`、`delete_todo`
+- マイルストーン: `list_milestones`、`create_milestone`、`update_milestone`、
+  `complete_milestone`(未完了TODOが残っていると件数つきでエラーになる)、
+  `reopen_milestone`、`delete_milestone`
+- ラベル: `list_labels`、`create_label`、`update_label`、`delete_label`
+- 作業ディレクトリ(workspace): `list_workspaces`、`create_workspace`、
+  `update_workspace`、`delete_workspace`(よく使う作業ディレクトリを登録して
+  おく入力補助リスト。詳細は後述)
+- PR紐付け: `add_todo_pull_request`、`refresh_todo_pull_request`、
+  `remove_todo_pull_request`(詳細は後述)
+- Rex セッションの紐付け: `link_todo_session`、`unlink_todo_session`(詳細は後述)
+
+**PullRequestの紐付け**: 1つのTODOに複数のGitHub PRのURLを登録できる。
+URLは`https://github.com/{owner}/{repo}/pull/{number}`に正規化して保存される
+ため、末尾の`/files`や`#discussion_r…`が付いた形で貼っても同じPRとして扱われ、
+同一TODOへの二重登録は409になる(github.com のみ対応)。登録時に`gh pr view`で
+タイトル・状態(open/closed/merged)・draftかどうかを取得して保存する。取得は
+登録時と`refresh_todo_pull_request`の明示実行時のみで、自動同期はしない。
+**`gh`が未インストール・未認証・privateリポで権限がない場合でもURLの登録自体は
+成功し**、取得できなかった理由が`fetchError`に入る(前回取得に成功していれば、
+その時点のタイトル・状態は消さずに残す)。紐付けたPRは`list_todos`など各TODOの
+`pullRequests`配列に含まれる。
+
+**`workspacePath`(TODOをRexに投入する際の作業ディレクトリ、絶対パス)**:
+`create_todo`/`update_todo`では任意項目。ただし実際にrexへ投入
+(dispatch、後述のとおりMCP経由では非公開)する際には必須になるため、投入先
+が決まっているTODOはMCP経由の作成/更新時に設定しておくとよい。
+`update_todo`に`workspacePath: null`を指定すると設定済みの値をクリアできる
+(空文字/空白のみを指定した場合も同様にクリア扱いになる)。
+
+**`additionalWorkspacePaths`(投入時に`--add-dir`で一緒に渡す追加の作業ディレクトリ)**:
+絶対パスの配列(10個まで、空文字は無視)。`workspacePath`と同じパスや重複
+(末尾の`/`の違いを含む)は除かれ、`workspacePath`が無いと空になる。
+`update_todo`で省略すると変わらず、`[]`で空にする。投入時に存在しない
+ディレクトリがあると、Rex を呼ぶ前に投入が失敗する。
+
+**登録済みの作業ディレクトリ(`list_workspaces`など)**: `workspacePath`の
+入力補助のための名前付きリスト(`name`, `path`)。`todos.workspace_path`は
+このリストへの参照(FK)ではなく、常にパス文字列そのもののコピーを保持する
+設計になっているため、登録した作業ディレクトリを`delete_workspace`で削除
+しても、既にそのパスを`workspacePath`として設定済みのTODOには一切影響しない。
+
+**作業ディレクトリの履歴**: 上の「登録済みリスト」が手で登録するスニペット
+なのに対し、履歴はrexへの**投入が成功したときだけ**自動記録される名前なし
+のパス一覧(最大50件、同じパスの再利用は先頭に繰り上がる)。プロンプト履歴と
+同じ仕組み(`src/db/recencyHistory.ts`を両者で共有)。Web UIの「作業ディレクトリ
+管理」から一覧・登録済みへの昇格・全消去ができ、投入ダイアログの「履歴から
+選ぶ」でも使える。ブラウザUI専用のため、APIトークン/MCPからは操作できない。
+
+**`model`(TODOを投入する際に使うClaude Codeのモデル)**: `create_todo`/
+`update_todo`では任意項目(未指定/nullなら既定モデル)。指定できる値は
+サーバー側の許可リスト(既定で`opus`/`sonnet`/`haiku`/`fable`/`codex`、
+`DOT_CONNECT_ALLOWED_MODELS`で変更可)に含まれるものだけで、それ以外は
+400になる。`codex`を指定したTODOは、投入時に`claude --model …`ではなく
+Codex CLI(`CODEX_BIN`)をそのまま起動する。Codex が Rex に
+状態を報告するかは未確認。報告が無い場合は、投入後に「セッションを確認してください」と出て
+実行中の表示のままになり、完了にしてもセッションは自動で閉じない。`workspacePath`と同様、`update_todo`に`model: null`を指定すると
+設定済みの値をクリアできる。
+
+**`dispatch`(Claude Codeセッションの起動)はMCP経由でも意図的に公開して
+いない。** Rex投入は任意ディレクトリで任意プロンプトのエージェントを
+起動する操作であり、外部(MCPクライアント含む)からの実行はRCEに等しいため。
+dispatchが必要な場合は、dot-connectのWeb UIから直接操作すること。
+
+**ただし `complete` は Rex のワークスペースを閉じる。** TODOを完了すると、
+そのTODOのために開いたワークスペースを畳む(ペインとスクロールバックが消える)。
+起動ではないのでRCEではないが、`complete` はMCP・APIトークンの双方から到達
+できるので、外部クライアントが Rex を破壊的に操作しうる唯一の経路になる。
+安全側の作りとして、畳む直前に Rex へ実状態を問い合わせ、`idle` か `done`
+と**確認できたときだけ**閉じる —— `working`(処理中)と `blocked`(許可ダイア
+ログ待ち)、状態を確認できなかった場合は開いたまま残す。
+
+**`link_todo_session` / `unlink_todo_session`(Rex セッションの紐付け)**:
+dot-connect が開いたのではない、既に動いている Rex のペインを TODO の Rex
+セッションとして記録する。Rex はペイン内で起動したプロセスに
+端末の ID を `REX_BLOCK` で渡し、Claude Code が
+起動する stdio MCP サーバーもそれを引き継ぐので、Rex 上の Claude Code からは
+`link_todo_session` に `id` だけ渡せば自分自身のペインが紐づく(ペイン外で動く
+MCP クライアントは `paneId` を明示する。`tabId`/`workspaceId` は指定すると
+Rex の実測値と照合され、食い違えば 400)。紐づけたセッションは投入した
+セッションと同じ扱いになる(「セッションを開く」・statusSync・削除時の
+ガード・`complete` 時の close)。`dispatched_at` は紐づけた時刻になるが、投入
+履歴(dispatch_events / プロンプト履歴 / 作業ディレクトリ履歴)には残さない。
+次のときは 409 で断る: ペインが Rex に無い(404)・Rex がそのペインで
+エージェントを検知していない(`agent_not_detected`)・別の TODO が同じペインを
+持っている(`pane_in_use`、相手の `todoId` 付き)・TODO が別の生きたセッションを
+持っている(`session_alive`。ペインが既に消えている古い紐付けなら上書きする)・
+完了済み(`todo_done`)・Grill 中(`grill_in_progress`)。`unlink_todo_session` は紐付けだけを外し、Rex のペインは
+閉じない(付け間違いの訂正用)。
+
+紐付けは起動ではないので RCE ではないが、**外部クライアントが「`complete` で
+閉じられるペイン」を選べるようになる**点は `complete` の注意と合わせて読むこと。
+閉じる前の `idle`/`done` 確認は紐づけたセッションにも同じように効く。
+
+## デスクトップアプリ(macOS / Windows)
+
+`desktop/` に Tauri v2 のシェルがある。`bun build --compile` で単一実行ファイル
+にしたサーバーとMCPサーバーを**サイドカー**としてバンドルに同梱し、アプリ起動時
+にRust側がサーバーを起動して、その `http://127.0.0.1:<port>` を WebView で開く。
+Bunのインストールもリポジトリのcloneも要らない配布形態にするためで、ブラウザ版と
+同じ `public/` をそのまま表示している(UIのコードは共通)。
+
+### ビルド前提
+
+| 必要なもの | 用途 |
+| --- | --- |
+| Rust(rustup 経由の stable) | Tauri本体のビルド |
+| Xcode Command Line Tools | macOSのリンカ・WebKit |
+| Bun | サイドカーの `bun build --compile` |
+| `@tauri-apps/cli` | `desktop/package.json` の devDependency。`cd desktop && bun install` で入る |
+
+### ビルド
+
+```bash
+cd desktop && bun install    # 初回のみ(@tauri-apps/cli の取得)
+./desktop/build-sidecars.sh  # サイドカー2本をビルド(リポジトリルートから実行)
+cd desktop && bun x tauri build
+```
+
+生成物は以下:
+
+- `desktop/src-tauri/target/release/bundle/macos/dot-connect.app`(約128MB)
+- `desktop/src-tauri/target/release/bundle/dmg/dot-connect_0.1.0_aarch64.dmg`(約47MB)
+
+サイズの大半はサイドカー2本(各約60MB)で、これは `bun build --compile` が
+Bunランタイムごと同梱するため。未署名ビルドなので `signature` 関連の警告が
+出るが無視してよい。
+
+インストールは `.app` を `/Applications` にコピーするだけ:
+
+```bash
+rm -rf /Applications/dot-connect.app
+cp -R desktop/src-tauri/target/release/bundle/macos/dot-connect.app /Applications/
+```
+
+**cloneした直後は必ず `./desktop/build-sidecars.sh` を先に実行すること。**
+`desktop/src-tauri/binaries/` は `.gitignore` 済みで、サイドカーのバイナリは
+リポジトリに入っていない。Tauriは `externalBin` に指定されたファイルの実在を
+ビルド時に検証するため、これを飛ばすと `cargo check` すら通らない。
+
+### アプリアイコン
+
+ソースは `desktop/src-tauri/icons/icon.svg`(ドットのノードを線でつないだ
+チェックリスト。配色は UI と同じ)。ブラウザ版のファビコン `public/favicon.svg`
+も同じファイル。各プラットフォーム向けのサイズ(`icon.icns` / `icon.ico` /
+`*.png`)は SVG から生成する:
+
+```bash
+cd desktop && bun x tauri icon src-tauri/icons/icon.svg -o src-tauri/icons
+rm -rf src-tauri/icons/android src-tauri/icons/ios   # モバイル向けは使わない
+```
+
+### データの置き場所
+
+| パス | 中身 |
+| --- | --- |
+| `~/Library/Application Support/net.tech-square.dot-connect/dot-connect.db` | SQLite本体(`-wal` / `-shm` も同じ場所) |
+| `~/Library/Application Support/net.tech-square.dot-connect/logs/server.log` | サイドカーのstdout/stderr。起動失敗の調査はまずここ |
+
+リポジトリ運用時の `data/dot-connect.db` とは**別のファイル**なので、両方を
+起動しても互いのデータを壊さない。
+
+ポートは 5757 が空いていればそれを使い、塞がっていればOSが割り当てた空きポート
+を使う(`bun run src/server.ts` を同時に動かしていても衝突しない)。実際に使って
+いるポートは `server.log` の `LISTENING <port>` 行でわかる。
+
+### 初回起動
+
+DBがまだ無い初回だけ「既存の dot-connect.db をインポートしますか?」という
+ダイアログが出る。「インポート」を選ぶとファイル選択が開き、選んだ `.db` を
+`-wal` / `-shm` ごと上記の場所にコピーしてからサーバーが起動する(リポジトリ
+運用から移行する場合は `data/dot-connect.db` を選ぶ)。「新規で始める」を選べば
+空のDBで始まる。2回目以降はDBが既に存在するのでダイアログは出ない。
+
+コピーに失敗した場合は中途半端な `.db` を消してから起動エラーを表示する。
+残してしまうと次回が「初回」と見なされず、空のDBのまま二度とインポートを
+提案できなくなるため。
+
+### MCPサーバーの登録
+
+デスクトップ版はMCPサーバーのバイナリも同梱しているため、`bun` も
+リポジトリのパスも指定せずに登録できる。メニューの **File > 設定…**
+(⌘,) を開くと接続情報のダイアログが出るので、**「MCP登録コマンド」** 行の
+**「コピー」** ボタンでコマンドがクリップボードに入る。ターミナルに貼って
+実行する:
+
+```bash
+claude mcp add dot-connect --env DOT_CONNECT_URL=http://127.0.0.1:5757 \
+  -- "/Applications/dot-connect.app/Contents/MacOS/dot-connect-mcp"
+```
+
+この行は `GET /api/capabilities` が `mcpBinPath` を返すデスクトップ版でのみ
+ダイアログに表示され、ブラウザ版(`bun run src/server.ts`)では出ない。登録
+できるバイナリが存在しないため。ブラウザ版での登録手順は前述の「Claude Code
+への登録手順」を参照。
+
+なお、ポートが 5757 以外にフォールバックしている状態でコピーすると、その
+実際のポートが `DOT_CONNECT_URL` に入る。ポートは起動ごとに変わりうるので、
+5757 が空いている状態で登録しておくのが望ましい。
+
+### Gatekeeper(配布したビルドを開くとき)
+
+未署名・未notarizeのため、DMG等で配布したビルドを他のMacで初めて開くと
+Gatekeeperにブロックされる。**「システム設定 > プライバシーとセキュリティ」**
+を開き、下の方に出ている「"dot-connect" は開発元を確認できないため……」の
+横の **「このまま開く」** を押す。以降は通常どおり起動できる。
+
+自分でビルドしたバイナリをそのまま `/Applications` にコピーした場合は
+quarantine属性が付かないので、この操作は要らない。
+
+### Windows版
+
+`desktop/build-windows.md` を参照。`.msi` の生成はWindows実機でしか行えない。
+
+## Rex の対応版・定期チェック
+
+設定画面（サイドバーの **Rex 設定**、デスクトップでは `⌘,`）に、インストール済みの版、対応状況、操作ごとのCLI形式の検出結果、確認日時、検出した版の変更を表示します。**今すぐ再確認**で取り直せます。公開最新版の照会やRexの自動更新は行いません。
+
+| Rex 版 | 扱い |
+| --- | --- |
+| 1.0.1 | 動作確認済み。実機の Claude Code で、起動・複数行の依頼送信・状態の遷移・終了を確認（Codex は未確認） |
+| その他 | 必要なCLI形式が揃っていれば利用可。揃っていなければ依頼送信を停止 |
+
+- 確認は `rex version` と、使うサブコマンド（`do` / `new` / `send` / `api call` / `send-key` / `capture` / `window focus` / `client ls` / `kill`）の `--help` だけで、セッションには触りません。必要な形は `src/rex/compatibility.ts` の `REX_OPERATIONS` にあります。
+- 起動時と24時間ごとに確認します。周期は `DOT_CONNECT_REX_CHECK_INTERVAL_MS`（既定 `86400000`、最小 `60000`、最大 `2592000000`）で変えられます。
+- 依頼送信時は、セッション作成前と本文送信直前にも確認し直すので、直前にRexが更新されても古い結果では送信しません。
+- 本文は貼り付けイベントとして渡し、そのあと Enter を1回送ります。改行・引用符・先頭ハイフンはそのまま届きます（NUL文字だけ拒否）。
+- 送信後の確認に失敗しても自動では再送しません。セッションを開いて、受け取っているか確認してください。
+
+### 状態の取り方
+
+Claude Code は自分の状態（`idle` / `working` / `blocked` / `done`）を端末へ報告し（[Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status)）、dot-connect はそれを `rex do` の Lua スクリプト1回で全端末ぶん読みます（`src/rex/snapshotScript.ts`）。報告しないエージェントは「実行中」として扱い、完了時にも自動では閉じません。
+
+### herdr からの移行
+
+投入先は herdr から Rex に替わりました。DB の列名（`herdr_pane_id` など）、API の項目名（`herdrPaneId` など）、パス（`/api/herdr/*`）、`dispatchMode` の値 `herdr` は、既存のデータと外部クライアントのため旧名のままです。それぞれ Rex の端末(block)・タブ(window)・セッションの ID が入ります。
+
+herdr のセッションに紐づいていた TODO は、Rex 版を起動すると紐づけが外れます（herdr 側のセッションは閉じません）。先に herdr の作業を終えてから切り替えてください。環境変数 `HERDR_BIN` / `DOT_CONNECT_HERDR_CHECK_INTERVAL_MS` / `TERMINAL_APP` は使われなくなりました。
