@@ -402,10 +402,6 @@ export function initDay() {
     }
   })
   $('#page-day').addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter' && quickForm && ev.target.closest('#day-quick-form') && ev.target.tagName !== 'BUTTON') {
-      ev.preventDefault()
-      void saveQuickForm()
-    }
     if (ev.key === 'Escape' && quickForm) {
       closeQuickForm()
     }

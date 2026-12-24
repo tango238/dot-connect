@@ -291,11 +291,4 @@ export function initDayList() {
     if (ev.target.dataset?.action === 'auto-toggle') void saveAutoRun(ev.target.checked)
   })
   $('#daylist-search').addEventListener('input', () => renderCandidates(listed().map((t) => t.id)))
-  $('#daylist-new').addEventListener('keydown', (ev) => {
-    // 日本語入力の確定の Enter では追加しない。
-    if (ev.key === 'Enter' && !ev.isComposing) {
-      ev.preventDefault()
-      void createFromInput()
-    }
-  })
 }
