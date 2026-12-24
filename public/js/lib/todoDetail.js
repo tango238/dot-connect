@@ -49,6 +49,11 @@ function sessionValue(todo) {
   return todo.herdrPaneId ? `${label} (${todo.herdrPaneId})` : label
 }
 
+// 完了済みの TODO はセッションの紐づけが残っていても開かせない。
+export function canOpenSession(todo) {
+  return todo.status !== 'done' && !!todo.sessionState
+}
+
 // detailRows の各行が属するまとまり。編集フォーム(todoFormFields.js)の
 // セクションと同じ見出しにして、閲覧と編集で項目の場所を揃える。
 export const DETAIL_GROUPS = ['状態', '優先度・日程', 'Rex 投入', '履歴']

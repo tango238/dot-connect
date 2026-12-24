@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { DETAIL_GROUPS, detailRows, formatDateTime, parseSqliteUtc, SESSION_LABEL } from '../../public/js/lib/todoDetail.js'
+import { canOpenSession, DETAIL_GROUPS, detailRows, formatDateTime, parseSqliteUtc, SESSION_LABEL } from '../../public/js/lib/todoDetail.js'
 
 function todo(overrides) {
   return {
@@ -288,5 +288,23 @@ describe('detailRows status row', () => {
       '2026-08-07'
     )
     expect(rows.find((r) => r.label === 'ステータス').value).toBe('未着手')
+  })
+})
+
+describe('canOpenSession', () => {
+  test.each(['working', 'blocked', 'idle', 'done'])('未完了でセッションが %s なら開ける', (sessionState) => {
+    expect(canOpenSession(todo({ sessionState }))).toBe(true)
+  })
+
+  test('Grill 中でも開ける', () => {
+    expect(canOpenSession(todo({ sessionState: 'working', grillDir: '/tmp/grill' }))).toBe(true)
+  })
+
+  test('セッションが無ければ開けない', () => {
+    expect(canOpenSession(todo({ sessionState: null }))).toBe(false)
+  })
+
+  test('完了済みはセッションの紐づけが残っていても開けない', () => {
+    expect(canOpenSession(todo({ status: 'done', sessionState: 'idle', herdrPaneId: 'block:1' }))).toBe(false)
   })
 })

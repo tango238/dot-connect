@@ -13,6 +13,7 @@ import { api } from './api.js'
 import { refreshBoth, refreshTodos, toggleTodoComplete } from './data.js'
 import { needsCompletionConfirm } from './lib/completionConfirm.js'
 import { formatFileSize, uploadDisabledReason } from './lib/attachment.js'
+import { sessionFocusDisabledReason } from './lib/capabilities.js'
 import { dueBadge } from './lib/dueBadge.js'
 import {
   pullRequestHeadline,
@@ -24,7 +25,7 @@ import { commentDraftError, isCommentSubmitShortcut, normalizeCommentBody } from
 import { buildModelEditPatch } from './lib/modelPatch.js'
 import { buildSchedulePatch, scheduleFields } from './lib/schedule.js'
 import { resolveModelSelectValue } from './lib/modelOptions.js'
-import { DETAIL_GROUPS, detailRows, formatDateTime } from './lib/todoDetail.js'
+import { canOpenSession, DETAIL_GROUPS, detailRows, formatDateTime } from './lib/todoDetail.js'
 import { DISPATCH_MODE_OPTIONS, dispatchModeLabel, dispatchModeNote } from './lib/dispatchMode.js'
 import { todoFormFieldIds, todoFormFieldsHtml } from './lib/todoFormFields.js'
 import {
@@ -32,6 +33,7 @@ import {
   buildAdditionalWorkspacePathsEditPatch,
   buildWorkspacePathEditPatch,
 } from './lib/workspacePathPatch.js'
+import { openSession } from './sessionActions.js'
 import { isSettingsDialogOpen } from './settingsDialog.js'
 import { getState, subscribe } from './state.js'
 import { priorityLevel } from './lib/priority.js'
@@ -192,14 +194,24 @@ function rowsBlock(todo) {
     const dispatch = group === DETAIL_GROUPS[2] ? dispatchRowHtml(todo) : ''
     if (own.length === 0 && !due && !dispatch) return ''
     const dl = own
-      .map(
-        (row) =>
-          `<dt>${escapeHtml(row.label)}</dt><dd class="${row.mono ? 'mono' : ''}">${escapeHtml(row.value)}</dd>`
+      .map((row) =>
+        row.label === 'セッション' && canOpenSession(todo)
+          ? sessionRowHtml(todo, row)
+          : `<dt>${escapeHtml(row.label)}</dt><dd class="${row.mono ? 'mono' : ''}">${escapeHtml(row.value)}</dd>`
       )
       .join('')
     return `<div class="detail-group"><div class="detail-group-title">${escapeHtml(group)}</div><dl class="detail-rows">${due}${dispatch}${dl}</dl></div>`
   })
   return `<div class="detail-groups">${groups.join('')}</div><div class="form-error" id="due-error" hidden></div>`
+}
+
+function sessionRowHtml(todo, row) {
+  const reason = sessionFocusDisabledReason(getState().capabilities)
+  const disabled = reason ? `disabled title="${escapeHtml(reason)}"` : ''
+  return `<dt>${escapeHtml(row.label)}</dt><dd class="detail-session">
+    <span>${escapeHtml(row.value)}</span>
+    <button type="button" class="btn" data-action="open-session" data-id="${todo.id}" ${disabled}>セッションを開く</button>
+  </dd>`
 }
 
 function dueRowHtml(todo) {
@@ -603,6 +615,8 @@ function handleDialogClick(ev) {
     } else {
       run()
     }
+  } else if (action === 'open-session') {
+    openSession(id)
   } else if (action === 'add-pull-request') {
     addPullRequest()
   } else if (action === 'refresh-pull-request') {
