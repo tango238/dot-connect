@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { ExecTimeoutError, spawnExec } from '../../src/rex/exec'
+import { childEnv, ExecTimeoutError, spawnExec } from '../../src/rex/exec'
 
 // spawnExec is the real Bun.spawn-backed implementation. It is only ever
 // exercised here with harmless commands (echo/false/sleep) — never rex or
@@ -35,4 +35,10 @@ test('spawnExec preserves target and multiline prompt as single argv values with
   ])
   expect(result.exitCode).toBe(0)
   expect(JSON.parse(result.stdout)).toEqual(['w8:p1', text])
+})
+
+test('the terminal dot-connect was started from is not passed on to rex', () => {
+  const inherited = { PATH: '/bin', REX_SERVER: 'unix:///s', REX_BLOCK: 'block:closed', REX_SESSION: 'session:closed' }
+  expect(childEnv(inherited)).toEqual({ PATH: '/bin', REX_SERVER: 'unix:///s' })
+  expect(childEnv(inherited, { REX_BLOCK: 'block:explicit' }).REX_BLOCK).toBe('block:explicit')
 })

@@ -18,11 +18,22 @@ export class ExecTimeoutError extends Error {
   }
 }
 
+// Rex の端末から起動されると、その端末を指す変数を引き継ぐ。端末が閉じられた
+// 後は rex が既定の対象を決められず、対象の要らないコマンドまで失敗するので
+// 渡さない。REX_SERVER は接続先なので残す。
+export function childEnv(
+  base: Record<string, string | undefined>,
+  extra?: Record<string, string>
+): Record<string, string | undefined> {
+  const { REX_BLOCK: _block, REX_SESSION: _session, ...rest } = base
+  return { ...rest, ...extra }
+}
+
 // Real process execution, isolated behind ExecFn so callers (and tests) can
 // inject a fake instead of spawning real processes. rex/claude invocations
 // must always go through this seam — never call Bun.spawn directly elsewhere.
 export const spawnExec: ExecFn = async (cmd, options) => {
-  const proc = Bun.spawn(cmd, { stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...options?.env } })
+  const proc = Bun.spawn(cmd, { stdout: 'pipe', stderr: 'pipe', env: childEnv(process.env, options?.env) })
   const timeoutMs = options?.timeoutMs
 
   const resultPromise = (async (): Promise<ExecResult> => {
