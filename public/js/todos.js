@@ -1,7 +1,7 @@
 // TODO page: filtering, row rendering, and all todo-level actions.
 
 import { api } from './api.js'
-import { refreshBoth, refreshTodos, refreshWorkspaces, toggleTodoComplete } from './data.js'
+import { refreshBoth, refreshWorkspaces, toggleTodoComplete } from './data.js'
 import { sessionFocusDisabledReason } from './lib/capabilities.js'
 import { grillButton, isGrilled, todayButton } from './lib/grill.js'
 import { newTodoMenuItems } from './lib/newTodoMenu.js'
@@ -32,6 +32,7 @@ import { todoFormFieldsHtml } from './lib/todoFormFields.js'
 import { modelOptions, priorityLevelOptions } from './todoFormOptions.js'
 import { $, $all, escapeHtml, toast, toastError, toastWarning, todayIso, twoStepConfirm, withButtonBusy } from './utils.js'
 import { addTodoToDay, todayListIds } from './dayList.js'
+import { finishGrill, grillTodo, openSession } from './sessionActions.js'
 
 // Synthetic id for the new-todo form in captureOpenFormValues/
 // restoreOpenFormValues below — it has no todo id of its own yet.
@@ -276,16 +277,6 @@ export function renderTodos() {
   renderTodoList()
 }
 
-async function openSession(id) {
-  try {
-    await api.openTodoSession(id)
-    toast('Rex セッションを前面化しました')
-    await refreshTodos()
-  } catch (err) {
-    toastError(err.message)
-  }
-}
-
 async function deleteTodo(id) {
   const todo = getState().todos.find((t) => t.id === id)
   try {
@@ -300,16 +291,6 @@ async function deleteTodo(id) {
     } else {
       toastError(err.message)
     }
-  }
-}
-
-async function grillTodo(id) {
-  try {
-    await api.grillTodo(id)
-    toast('Grill セッションを開始しました')
-    await refreshBoth()
-  } catch (err) {
-    toastError(err.message)
   }
 }
 
@@ -335,25 +316,6 @@ async function startAdhocSession() {
   } catch (err) {
     if (err.extra?.code === 'skill_not_installed') {
       toastWarning(err.message)
-    } else {
-      toastError(err.message)
-    }
-  }
-}
-
-// The server waits (up to ~90 s) for the interview's result file, so the
-// caller keeps the button busy for the duration.
-async function finishGrill(id) {
-  try {
-    await api.finishGrill(id)
-    toast('Grill の結果で TODO を更新しました')
-    await refreshBoth()
-  } catch (err) {
-    const code = err.extra?.code
-    if (code === 'grill_result_pending' || code === 'grill_cancelled') {
-      toastWarning(err.message)
-      // A cancelled grill clears grillDir; re-render so the row says "Grill".
-      await refreshTodos()
     } else {
       toastError(err.message)
     }

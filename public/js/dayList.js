@@ -8,14 +8,16 @@
 
 import { api } from './api.js'
 import { refreshTodos, toggleTodoComplete } from './data.js'
-import { dispatchDisabledReason } from './lib/capabilities.js'
+import { dispatchDisabledReason, sessionFocusDisabledReason } from './lib/capabilities.js'
 import { needsCompletionConfirm } from './lib/completionConfirm.js'
-import { autoRunPlan, candidateGroups, dispatchReadiness, moveId, queueModeLabel, visibleTodos } from './lib/dayList.js'
+import { autoRunPlan, candidateGroups, moveId, queueModeLabel, visibleTodos } from './lib/dayList.js'
 import { dueBadge } from './lib/dueBadge.js'
+import { grillButton } from './lib/grill.js'
 import { priorityBadge } from './lib/priority.js'
 import { formatTimeRange, hasSchedule } from './lib/schedule.js'
 import { SESSION_LABEL } from './lib/todoDetail.js'
 import { openPromptDialog } from './promptDialog.js'
+import { finishGrill, grillTodo, openSession } from './sessionActions.js'
 import { getState, setState } from './state.js'
 import { openTodoDetail } from './todoDetailDialog.js'
 import { $, escapeHtml, toast, toastError, todayIso, twoStepConfirm, withButtonBusy } from './utils.js'
@@ -101,13 +103,27 @@ function statusBadges(todo, isToday) {
   const session = todo.sessionState
     ? `<span class="sess ${escapeHtml(todo.sessionState)}"><span class="s-dot"></span>${escapeHtml(SESSION_LABEL[todo.sessionState] ?? todo.sessionState)}</span>`
     : ''
-  if (!isToday || todo.queueDispatch === false || (todo.sessionState && !todo.grillDir)) return modeHtml + session
-  const reason = dispatchReadiness(todo)
-  if (reason !== null) return `${modeHtml}${session}<span class="queue-wait" title="${escapeHtml(reason)}">${escapeHtml(reason)}</span>`
-  // 手動投入。Rex が無い環境では押せない(理由をホバーで)。
+  if (!isToday) return modeHtml + session
+  const button = (action, label, { primary = false, title = '', disabled = false } = {}) =>
+    `<button type="button" class="btn ${primary ? 'btn-accent' : 'btn-ghost'} queue-dispatch" data-action="${action}" data-id="${todo.id}" ${disabled ? 'disabled' : ''} title="${escapeHtml(title)}">${label}</button>`
+  // セッション中・Grill 中の行: 開く、または Grilled で確定する。
+  const grill = grillButton(todo)
+  const focusReason = sessionFocusDisabledReason(getState().capabilities)
+  const open = todo.sessionState
+    ? button('day-open-session', 'セッションを開く', { title: focusReason ?? '', disabled: !!focusReason })
+    : ''
+  if (todo.grillDir) return `${modeHtml}${session}${open}${button('day-grilled', grill.label, { primary: true, title: grill.title })}`
+  if (todo.sessionState) return modeHtml + session + open
+  const prompt = grill ? button('day-grill', grill.label, { title: grill.title }) : ''
+  if (todo.queueDispatch === false) return modeHtml + prompt
+  // 手動投入。作業ディレクトリが未設定なら投入の画面で指定する。Rex が無い
+  // 環境では押せない(理由をホバーで)。
   const disabled = dispatchDisabledReason(getState().capabilities)
-  const title = disabled ?? 'Rex に投入します(プロンプト・作業ディレクトリ・モデルを確認してから)'
-  return `${modeHtml}${session}<button type="button" class="btn btn-accent queue-dispatch" data-action="day-dispatch" data-id="${todo.id}" ${disabled ? 'disabled' : ''} title="${escapeHtml(title)}">▶ 投入</button>`
+  return `${modeHtml}${prompt}${button('day-dispatch', '▶ 投入', {
+    primary: true,
+    disabled: !!disabled,
+    title: disabled ?? 'Rex に投入します(プロンプト・作業ディレクトリ・モデルを確認してから)',
+  })}`
 }
 
 function msChip(todo) {
@@ -239,6 +255,9 @@ function handleClick(ev) {
   else if (action === 'day-pick') void mutate((date) => api.addToDayList(date, { todoId: id }))
   else if (action === 'day-complete') complete(btn, id)
   else if (action === 'day-create') void createFromInput()
+  else if (action === 'day-open-session') void openSession(id)
+  else if (action === 'day-grill') void withButtonBusy(btn, () => grillTodo(id))
+  else if (action === 'day-grilled') void withButtonBusy(btn, () => finishGrill(id))
   else if (action === 'day-dispatch') {
     const todo = listed().find((t) => t.id === id)
     if (todo) openPromptDialog(todo)
