@@ -34,6 +34,7 @@ interface TodoRow {
   herdr_pane_id: string | null
   session_state: SessionState
   dispatched_at: string | null
+  started_at: string | null
   completed_at: string | null
   completed_milestone_id: number | null
   model: string | null
@@ -50,7 +51,7 @@ const SELECT_WITH_MILESTONE = `
     m.title AS milestone_title, m.color AS milestone_color,
     t.status, t.urgency, t.importance, t.workspace_path, t.additional_workspace_paths,
     t.herdr_workspace_id, t.herdr_tab_id, t.herdr_pane_id,
-    t.session_state, t.dispatched_at, t.completed_at, t.completed_milestone_id, t.model, t.due_date,
+    t.session_state, t.dispatched_at, t.started_at, t.completed_at, t.completed_milestone_id, t.model, t.due_date,
     t.scheduled_start, t.scheduled_end,
     t.created_at, t.updated_at, t.grill_dir, t.grilled_at, t.dispatch_mode
   FROM todos t
@@ -99,6 +100,7 @@ function mapRow(
     herdrPaneId: row.herdr_pane_id,
     sessionState: row.session_state,
     dispatchedAt: row.dispatched_at,
+    startedAt: row.started_at,
     completedAt: row.completed_at,
     completedMilestoneId: row.completed_milestone_id,
     model: row.model,
@@ -340,6 +342,16 @@ export function remove(db: Database, id: number): boolean {
   return result.changes > 0
 }
 
+/** 取りかかった時刻を記録する。すでにあれば変えない。 */
+export function markStarted(db: Database, id: number): Todo | null {
+  db.run(
+    `UPDATE todos SET started_at = datetime('now'), updated_at = datetime('now')
+     WHERE id = ? AND status != 'done' AND started_at IS NULL`,
+    [id]
+  )
+  return getById(db, id)
+}
+
 export interface DispatchInfo {
   readonly herdrWorkspaceId: string
   readonly herdrTabId: string
@@ -372,7 +384,7 @@ export function attachSession(db: Database, id: number, info: DispatchInfo, stat
   db.run(
     `UPDATE todos SET
        herdr_workspace_id = ?, herdr_tab_id = ?, herdr_pane_id = ?,
-       session_state = ?, dispatched_at = datetime('now'),
+       session_state = ?, dispatched_at = datetime('now'), started_at = COALESCE(started_at, datetime('now')),
        updated_at = datetime('now')
      WHERE id = ?`,
     [info.herdrWorkspaceId, info.herdrTabId, info.herdrPaneId, state, id]

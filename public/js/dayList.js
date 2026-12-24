@@ -115,7 +115,13 @@ function statusBadges(todo, isToday) {
   if (todo.grillDir) return `${modeHtml}${session}${open}${button('day-grilled', grill.label, { primary: true, title: grill.title })}`
   if (todo.sessionState) return modeHtml + session + open
   const prompt = grill ? button('day-grill', grill.label, { title: grill.title }) : ''
-  if (todo.queueDispatch === false) return modeHtml + prompt
+  // 自分でやる TODO は「開始」で実績を記録する。
+  if (todo.queueDispatch === false) {
+    const start = todo.startedAt
+      ? `<span class="queue-wait">開始済み</span>`
+      : button('day-start', '▶ 開始', { title: '取りかかった時刻を記録します' })
+    return `${modeHtml}${prompt}${start}`
+  }
   // 手動投入。作業ディレクトリが未設定なら投入の画面で指定する。Rex が無い
   // 環境では押せない(理由をホバーで)。
   const disabled = dispatchDisabledReason(getState().capabilities)
@@ -255,12 +261,22 @@ function handleClick(ev) {
   else if (action === 'day-pick') void mutate((date) => api.addToDayList(date, { todoId: id }))
   else if (action === 'day-complete') complete(btn, id)
   else if (action === 'day-create') void createFromInput()
+  else if (action === 'day-start') void start(id)
   else if (action === 'day-open-session') void openSession(id)
   else if (action === 'day-grill') void withButtonBusy(btn, () => grillTodo(id))
   else if (action === 'day-grilled') void withButtonBusy(btn, () => finishGrill(id))
   else if (action === 'day-dispatch') {
     const todo = listed().find((t) => t.id === id)
     if (todo) openPromptDialog(todo)
+  }
+}
+
+async function start(id) {
+  try {
+    await api.startTodo(id)
+    await refreshTodos()
+  } catch (err) {
+    toastError(err.message)
   }
 }
 

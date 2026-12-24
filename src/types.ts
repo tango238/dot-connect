@@ -143,6 +143,8 @@ export interface Todo {
   readonly herdrPaneId: string | null
   readonly sessionState: SessionState
   readonly dispatchedAt: string | null
+  // 実際に取りかかった時刻(UTC)。null は未着手。
+  readonly startedAt: string | null
   readonly completedAt: string | null
   // Snapshot of milestoneId taken at completion time, so weekly aggregation
   // and history stay accurate even if the milestone is later deleted or the

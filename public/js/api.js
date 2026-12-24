@@ -48,6 +48,7 @@ export const api = {
   createTodo: (input) => request('POST', '/api/todos', input),
   updateTodo: (id, input) => request('PATCH', `/api/todos/${id}`, input),
   completeTodo: (id) => request('POST', `/api/todos/${id}/complete`),
+  startTodo: (id) => request('POST', `/api/todos/${id}/start`),
   reopenTodo: (id) => request('POST', `/api/todos/${id}/reopen`),
   deleteTodo: (id) => request('DELETE', `/api/todos/${id}`),
   grillTodo: (id) => request('POST', `/api/todos/${id}/grill`),

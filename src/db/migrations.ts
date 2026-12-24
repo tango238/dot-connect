@@ -73,6 +73,7 @@ function rebuildTodosTable(db: Database): void {
       grill_dir TEXT,
       scheduled_start TEXT,
       scheduled_end TEXT,
+      started_at TEXT,
       urgency INTEGER NOT NULL DEFAULT 1 CHECK(urgency BETWEEN 1 AND 5),
       importance INTEGER NOT NULL DEFAULT 1 CHECK(importance BETWEEN 1 AND 5),
       grilled_at TEXT,
@@ -93,13 +94,13 @@ function rebuildTodosTable(db: Database): void {
       herdr_workspace_id, herdr_tab_id, herdr_pane_id,
       session_state, dispatched_at, completed_at, completed_milestone_id, model, due_date, created_at, updated_at, grill_dir,
       scheduled_start, scheduled_end, urgency, importance, grilled_at, dispatch_mode,
-      additional_workspace_paths
+      additional_workspace_paths, started_at
     ) SELECT
       id, title, description, milestone_id, status, priority, workspace_path,
       herdr_workspace_id, herdr_tab_id, herdr_pane_id,
       session_state, dispatched_at, completed_at, completed_milestone_id, model, due_date, created_at, updated_at, grill_dir,
       scheduled_start, scheduled_end, urgency, importance, grilled_at, dispatch_mode,
-      additional_workspace_paths
+      additional_workspace_paths, started_at
     FROM todos_old`)
     db.exec('DROP TABLE todos_old')
   })

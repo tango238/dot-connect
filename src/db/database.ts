@@ -219,6 +219,9 @@ const ADDITIVE_COLUMNS: readonly { table: string; column: string; definition: st
   // ない(schemas.ts が両方同時の指定を要求する)。期日 due_date とは独立。
   { table: 'todos', column: 'scheduled_start', definition: 'TEXT' },
   { table: 'todos', column: 'scheduled_end', definition: 'TEXT' },
+  // 実際に取りかかった時刻(UTC)。最初の投入・紐づけ・「開始」で入り、投入し
+  // 直しても変わらない。スケジュールの実績表示に使う。
+  { table: 'todos', column: 'started_at', definition: 'TEXT', backfill: 'UPDATE todos SET started_at = dispatched_at WHERE grill_dir IS NULL' },
   // 緊急度・重要度(1〜5)。旧 priority(none/low/high)は緊急度へ移す:
   // high → 5、low → 3、none → 1。priority 列は CHECK 制約があって落とせない
   // (SQLite の DROP COLUMN は制約付き列を断る)ので残すが、以後は読まない。

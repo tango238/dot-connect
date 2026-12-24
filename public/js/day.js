@@ -125,8 +125,22 @@ function calendarBlockHtml(block) {
   </div>`
 }
 
+// 実績(実際に取りかかった時刻〜完了)。予定のブロックと見分けられるようにする。
+const RUN_STATE_LABEL = { working: '作業中', blocked: '確認待ち', idle: '待機中', done: '完了待ち' }
+
+function actualBlockHtml(block) {
+  const { todo } = block
+  const { short, style } = blockGeometry(block, escapeHtml(todo.milestoneColor ?? ''))
+  const state = block.state === 'done' ? '✔ ' : `▶ ${RUN_STATE_LABEL[todo.sessionState] ?? '進行中'} `
+  const range = escapeHtml(block.label)
+  return `<button type="button" class="day-block actual ${block.state} ${short ? 'short' : ''}" data-action="open-todo-detail" data-id="${todo.id}" style="${style}" title="実績 #${todo.id} ${escapeHtml(todo.title)} (${range})">
+    <span class="tm">${state}${range}</span><span class="ttl">${short ? `<span class="tm-inline">${state}${range}</span> ` : ''}${escapeHtml(todo.title)}</span>
+  </button>`
+}
+
 function blockHtml(block) {
-  return block.kind === 'calendar' ? calendarBlockHtml(block) : todoBlockHtml(block)
+  if (block.kind === 'calendar') return calendarBlockHtml(block)
+  return block.kind === 'actual' ? actualBlockHtml(block) : todoBlockHtml(block)
 }
 
 function formatFetchedAt(iso) {
@@ -212,9 +226,9 @@ function renderTimeline(todos) {
   const blocks = timelineEntries(todos, events, selectedDate)
   $('#day-hours').innerHTML = hourLabels()
   $('#day-canvas').innerHTML = hourCells() + blocks.map(blockHtml).join('') + nowLineHtml()
-  $('#day-timeline-note').textContent = blocks.some((b) => b.kind === 'todo')
+  $('#day-timeline-note').textContent = blocks.some((b) => b.kind !== 'calendar')
     ? ''
-    : '予定の入ったTODOはまだありません。時間帯をクリックするか、TODOの編集で「予定」を設定すると、ここに並びます。'
+    : '予定も実績もまだありません。時間帯をクリックすると予定を入れられます。投入や「開始」をした TODO は実績として並びます。'
 }
 
 export function renderDay() {

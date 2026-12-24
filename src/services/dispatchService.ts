@@ -639,6 +639,7 @@ async function dispatchTodoOnce(
   }
 
   dispatchEventRepo.recordDispatch(db, todoId)
+  todoRepo.markStarted(db, todoId)
   if (options.promptBody !== undefined) {
     promptHistoryRepo.recordUse(db, options.promptBody)
   }

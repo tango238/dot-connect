@@ -81,6 +81,16 @@ function completeTodoHandler(deps: AppDependencies) {
   }
 }
 
+// 自分でやる TODO の「開始」。投入・紐づけは自動で記録する。
+function startTodoHandler(deps: AppDependencies) {
+  return async (c: Context) =>
+    handle(c, async () => {
+      const { id } = parseOrThrow(idParamSchema, c.req.param())
+      const todo = todoRepo.markStarted(deps.db, id)
+      return todo === null ? fail(c, 404, `Todo ${id} not found`) : ok(c, todo)
+    })
+}
+
 function reopenTodoHandler(deps: AppDependencies) {
   return async (c: Context) => {
     return handle(c, async () => {
@@ -122,6 +132,7 @@ export function createTodosRoutes(deps: AppDependencies): Hono {
   app.patch('/:id', updateTodoHandler(deps))
   app.post('/:id/complete', completeTodoHandler(deps))
   app.post('/:id/reopen', reopenTodoHandler(deps))
+  app.post('/:id/start', startTodoHandler(deps))
   app.delete('/:id', deleteTodoHandler(deps))
 
   return app

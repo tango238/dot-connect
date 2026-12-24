@@ -115,7 +115,7 @@ function minutesOfCalendarTime(time) {
  * @param {string} date 'YYYY-MM-DD'
  * @returns {Array<{ kind: 'todo'|'calendar', todo?: object, event?: object, startMin: number, endMin: number, col: number, cols: number }>}
  */
-export function timelineEntries(todos, events, date) {
+export function timelineEntries(todos, events, date, now = new Date()) {
   const entries = scheduledTodosOn(todos, date).map((todo) => ({
     kind: 'todo',
     todo,
@@ -129,14 +129,61 @@ export function timelineEntries(todos, events, date) {
     if (startMin === null || endMin === null) continue
     entries.push({ kind: 'calendar', event, startMin, endMin })
   }
+  entries.push(...actualEntries(todos, date, now))
   // 列割り当ては開始順が前提。同時刻はカレンダーを先(背景のように左へ)。
   entries.sort(
     (a, b) =>
       a.startMin - b.startMin ||
       (a.kind === b.kind ? 0 : a.kind === 'calendar' ? -1 : 1) ||
-      (a.kind === 'todo' ? a.todo.id - b.todo.id : a.event.title.localeCompare(b.event.title))
+      (a.kind === 'calendar' ? a.event.title.localeCompare(b.event.title) : a.todo.id - b.todo.id)
   )
   return layoutEntries(entries)
+}
+
+// DB の時刻("YYYY-MM-DD HH:MM:SS"、UTC)→ ローカルの日付と分。
+function localMoment(value) {
+  if (!value) return null
+  const at = new Date(`${value.replace(' ', 'T')}Z`)
+  return Number.isNaN(at.getTime()) ? null : localParts(at)
+}
+
+function localParts(at) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, min: at.getHours() * 60 + at.getMinutes() }
+}
+
+// 実績のブロックは、短くても読めて押せる長さにする。
+export const ACTUAL_MIN_MINUTES = 20
+
+/**
+ * 実際の実行状況。開始から完了(未完了なら今)まで。日をまたぐものは、開始した
+ * 日と終わった日(実行中なら今日)にだけ置く —— 間の日を丸ごと塗らないため。
+ * 開始の記録が無い完了は、完了時刻の印にする。
+ */
+export function actualEntries(todos, date, now = new Date()) {
+  const current = localParts(now)
+  const entries = []
+  for (const todo of todos) {
+    const start = localMoment(todo.startedAt)
+    const done = todo.status === 'done' ? localMoment(todo.completedAt) : null
+    if (!start && !done) continue
+    const end = done ?? current
+    const from = start ?? end
+    if (date !== from.date && date !== end.date) continue
+    const startMin = date === from.date ? from.min : 0
+    const endMin = date === end.date ? Math.max(end.min, startMin) : MINUTES_PER_DAY
+    const top = Math.min(startMin, MINUTES_PER_DAY - ACTUAL_MIN_MINUTES)
+    const clock = (m) => `${m.date === date ? '' : `${Number(m.date.slice(5, 7))}/${Number(m.date.slice(8))} `}${timeOfMinutes(m.min)}`
+    entries.push({
+      kind: 'actual',
+      todo,
+      startMin: top,
+      endMin: Math.max(endMin, top + ACTUAL_MIN_MINUTES),
+      state: done ? 'done' : 'running',
+      label: !start ? `完了 ${clock(end)}` : done ? `${clock(from)}–${clock(end)}` : `${clock(from)}–実行中`,
+    })
+  }
+  return entries
 }
 
 /**

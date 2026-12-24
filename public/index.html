@@ -399,6 +399,9 @@ h1 { font-size: 20px; font-weight: 700; }
 .day-block.short .tm { display: none; }
 .day-block.d { opacity: .5; }
 .day-block.d .ttl { text-decoration: line-through; }
+/* 実績: 斜線。実行中は実線の枠で囲む。 */
+.day-block.actual { border-style: dashed; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--block-color) 22%, var(--bg-raise)) 0 6px, color-mix(in srgb, var(--block-color) 10%, var(--bg-raise)) 6px 12px); }
+.day-block.actual.running { border-style: solid; border-color: var(--block-color); }
 /* Google カレンダーの予定: カレンダーごとの色(--block-color を style で渡す)の
    斜線で、TODO(塗り)と区別がつく。クリックしても何も起きない。 */
 .day-block.cal {
