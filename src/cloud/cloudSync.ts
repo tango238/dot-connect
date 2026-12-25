@@ -21,7 +21,7 @@ import { applyRemote, countPending, listPending, markPushed, scanLocalChanges } 
 
 // 1回あたり最低でも 2 読み取り(クエリと allowedUsers の確認)。15 秒なら
 // 1 日約 1.2 万で、無料枠(5 万)に収まる。
-export const SYNC_INTERVAL_MS = 15_000
+export const SYNC_INTERVAL_MS = 5_000
 const MAX_BACKOFF_MS = 5 * 60_000
 const LOCAL_CHANGE_DELAY_MS = 1_000
 
