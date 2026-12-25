@@ -95,7 +95,7 @@ bunx firebase-tools@16 deploy --only firestore:rules,hosting
 
 ## 動き方
 
-- Mac での変更は約1秒後に送る。スマホでの変更が Mac に届くのは最大15秒後
+- Mac での変更は約1秒後に送る。スマホでの変更が Mac に届くのは最大5秒後
 - Mac の dot-connect が動いていない間の変更は、次に起動したときに同期する
 - どちらもオフラインで編集でき、つながったときに送る
 - 同じ TODO を両方で編集したら、**後から編集した方が TODO 丸ごと残る**(項目ごとには
