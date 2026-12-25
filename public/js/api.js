@@ -151,6 +151,8 @@ export const api = {
   connectCloudSync: (code) => request('POST', '/api/cloud-sync/connect', { code }),
   disconnectCloudSync: () => request('POST', '/api/cloud-sync/disconnect'),
   runCloudSync: () => request('POST', '/api/cloud-sync/run'),
+  setCloudDeviceTrusted: (fingerprint, trusted) =>
+    request('POST', `/api/cloud-sync/devices/${encodeURIComponent(fingerprint)}/${trusted ? 'trust' : 'revoke'}`),
 
   // 「今日やることリスト」。どれも `{ date, entries, previous }` を返す。
   getDayList: (date) => request('GET', `/api/day-list?date=${encodeURIComponent(date)}`),

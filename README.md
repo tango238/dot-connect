@@ -120,7 +120,8 @@ Google カレンダーの予定をスケジュール画面に重ねるには、�
   開くたびに DB から集計する(下記)
 - **スマホ同期**: Firebase(無料枠)を使い、TODO・マイルストーン・今日やることリストを
   スマホの Web 画面と双方向に同期する。設定しなければ何も送らない
-  ([docs/firebase.md](docs/firebase.md))
+  ([docs/firebase.md](docs/firebase.md))。Android にはウィジェット・期限の通知つきの
+  アプリもある([docs/android.md](docs/android.md))
 - **外部連携**: 許可リスト方式のAPIトークン認証、stdio MCPサーバー
 
 ### 新規TODOの3つの作り方
@@ -369,6 +370,7 @@ src/
   server.ts
 public/          # 静的フロントエンド(ビルド不要の素のHTML + ESモジュール)
 mobile/          # スマホ用 Web 画面(Firebase Hosting に置く)
+android/         # Android アプリ(docs/android.md)
 desktop/         # Tauri v2 のデスクトップアプリシェルとサイドカーのビルドスクリプト
 data/            # 既定のSQLite置き場(DB本体は .gitignore 済み)
 tests/           # bun:test。rex/claude/実サーバーはすべてフェイク注入、実行しない
@@ -740,6 +742,10 @@ DOT_CONNECT_URL=http://127.0.0.1:5858 bun run scripts/seed-demo.ts
 rex/claude の呼び出しはすべて `ExecFn` (または `RexClient`/`ClaudeRunner`) 経由で行われ、
 テストでは実バイナリを一切実行しない。開発中に `rex` の状態を変更する操作(workspace/pane
 の作成・close・run等)を直接実行することは避けること。
+
+スマホ同期の設定で「信頼する」にした Android 端末は、この Mac での確認なしに TODO を
+Rex へ投入できる([docs/android.md](docs/android.md#rex-への投入))。信頼するのは自分の端末だけにし、
+失くしたら取り消すこと。
 
 ## ライセンス
 

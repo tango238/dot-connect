@@ -1,0 +1,10 @@
+{
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiBDFoqTECNMw7aYRea1ag9xuOEETmpa6HjptPaGkVR4CGR+cXWGlTdsA9PnVboaXbDEuqnntigMBp4CwHJZDJg==",
+  "deviceId": "09d25f6baf7a58d71696e4cf984cdb94ba3a7f03de64af6a137007b12a960205",
+  "requestId": "dispatch-AbCdEf123456",
+  "todoId": "todo-0123456789abcdef",
+  "requestedAt": 1798160523000,
+  "code": "09D2-5F6B-AF7A-58D7",
+  "message": "dot-connect-dispatch-v1\n09d25f6baf7a58d71696e4cf984cdb94ba3a7f03de64af6a137007b12a960205\ndispatch-AbCdEf123456\ntodo-0123456789abcdef\n1798160523000",
+  "signature": "MEUCID5OCd4KKY5tLgDeNU+6hlXf1Ep6c3cRAtM51LGfw5j9AiEA2pRIRnnPc39oW1C80FfIGs8m2SYQRqcBZkNhnVhenRk="
+}

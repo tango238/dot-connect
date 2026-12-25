@@ -11,7 +11,8 @@
     "test:coverage": "bun test --coverage",
     "typecheck": "tsc --noEmit",
     "mobile:build": "bun run scripts/build-mobile.ts",
-    "test:firebase": "bunx firebase-tools@16 emulators:exec --project demo-dot-connect --only firestore,auth \"bun test tests/emulator\""
+    "test:firebase": "bunx firebase-tools@16 emulators:exec --project demo-dot-connect --only firestore,auth \"bun test tests/emulator\"",
+    "test:firebase:android": "bunx firebase-tools@16 emulators:exec --project demo-dot-connect --only firestore,auth \"cd android && ./gradlew testDebugUnitTest --tests '*StoreEmulatorTest' --rerun\""
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">dot-connect</string>
+    <string name="widget_name">今日やること</string>
+    <string name="widget_description">今日やることを表示し、その場で完了にできます</string>
+</resources>

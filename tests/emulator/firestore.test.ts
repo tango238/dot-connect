@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import type { Database } from 'bun:sqlite'
+import { generateKeyPairSync, sign } from 'node:crypto'
 import { createCloudSync } from '../../src/cloud/cloudSync'
 import type { CloudConnection } from '../../src/cloud/connection'
 import { CloudAuthError, CloudDeniedError, createFirestoreRemote, type RemoteRecord } from '../../src/cloud/firestoreRemote'
+import { dispatchMessage, fingerprintOf } from '../../src/cloud/remoteDispatch'
 import { createDatabase } from '../../src/db/database'
 import * as todoRepo from '../../src/db/todoRepo'
 
@@ -136,6 +138,41 @@ describe.skipIf(!FIRESTORE || !AUTH)('Firestore エミュレータ', () => {
       await a.sync.syncNow()
       await b.sync.syncNow()
       expect(todoRepo.listAll(b.db)).toEqual([])
+    })
+
+    test('スマホの投入依頼は、端末を信頼した後だけ通り、結果がクラウドに戻る', async () => {
+      const mac = await machine()
+      const dispatched: number[] = []
+      mac.sync.onDispatchRequest(async (id) => {
+        dispatched.push(id)
+        return null
+      })
+      const todo = todoRepo.create(mac.db, { title: 'run me' })
+      await mac.connect()
+      const phone = createFirestoreRemote(me)
+      const todoSyncId = (await phone.pull(null)).records.find((r) => r.kind === 'todo')!.syncId
+      const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+      const publicKey = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64')
+      const deviceId = fingerprintOf(publicKey)
+      const ask = async (requestId: string) => {
+        const request = { todoId: todoSyncId, deviceId, requestedAt: Date.now() }
+        const signature = sign('sha256', Buffer.from(dispatchMessage({ ...request, requestId })), { key: pair.privateKey, dsaEncoding: 'der' })
+        const data = { ...request, signature: signature.toString('base64'), state: 'requested', message: null, handledAt: null }
+        expect((await phone.push([{ syncId: requestId, kind: 'dispatch', deleted: false, editedAt: Date.now(), data }])).size).toBe(1)
+        await mac.sync.syncNow()
+        await Bun.sleep(20)
+        await mac.sync.syncNow()
+        return (await phone.pull(null)).records.find((r) => r.syncId === requestId)!.data
+      }
+      const device = { name: 'Pixel', publicKey, createdAt: '2026-12-25 00:00:00', trusted: false }
+      expect((await phone.push([{ syncId: `device-${deviceId}`, kind: 'device', deleted: false, editedAt: Date.now(), data: device }])).size).toBe(1)
+
+      expect(await ask('dispatch-before-trust')).toMatchObject({ state: 'failed' })
+      expect(dispatched).toEqual([])
+      mac.sync.setDeviceTrusted(deviceId, true)
+      expect(await ask('dispatch-after-trust')).toMatchObject({ state: 'done', message: null })
+      expect(dispatched).toEqual([todo.id])
+      expect((await phone.pull(null)).records.find((r) => r.kind === 'device')!.data.trusted).toBe(true)
     })
   })
 })

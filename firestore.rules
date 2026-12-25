@@ -16,7 +16,9 @@ service cloud.firestore {
       function isValid() {
         let next = request.resource.data;
         return next.keys().hasOnly(['kind', 'deleted', 'editedAt', 'syncedAt', 'data'])
-          && next.kind in ['label', 'milestone', 'todo', 'comment', 'pullRequest', 'day']
+          // device と dispatch は、スマホからの Rex 投入用(docs/android.md)。ここを
+          // 通っても投入はされない。Mac が、自分で信頼した端末の署名を確かめる。
+          && next.kind in ['label', 'milestone', 'todo', 'comment', 'pullRequest', 'day', 'device', 'dispatch']
           && next.deleted is bool
           && next.data is map
           && next.syncedAt == request.time

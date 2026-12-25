@@ -11,6 +11,7 @@ import { createApiRoutes } from './api/routes'
 import type { AppDependencies } from './api/dependencies'
 import { detectCapabilities } from './services/capabilitiesService'
 import { createCloudSync } from './cloud/cloudSync'
+import { dispatchWithDeps } from './api/todoSessionRoutes'
 import { createCalendarSync } from './services/calendarSync'
 
 export function buildDependencies(): AppDependencies {
@@ -120,6 +121,12 @@ if (import.meta.main) {
   // Google カレンダー(iCal 非公開 URL)が設定されていれば、起動時と 15 分ごとに
   // 取り直す。未設定なら refresh は何もしない。
   deps.calendar.start()
+  // スマホからの依頼は、画面の自動投入と同じく、保存済みの作業ディレクトリと
+  // モデル・既定のプロンプトで投入する。
+  deps.cloudSync.onDispatchRequest(async (todoId) => {
+    const result = await dispatchWithDeps(deps, todoId, {})
+    return result.promptDelivered ? null : '投入しましたが、プロンプトが届いたか確認できませんでした。Mac でセッションを確認してください'
+  })
   // Firestore の接続コードが登録されていれば同期を始める。
   deps.cloudSync.start()
 

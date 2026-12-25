@@ -184,6 +184,27 @@ const MIGRATIONS: readonly string[] = [
     deleted INTEGER NOT NULL DEFAULT 0,
     UNIQUE(kind, local_id)
   )`,
+  // スマホからの Rex 投入(cloud/remoteDispatch.ts)。どの端末を信頼するか
+  // (trusted_at)は、ここにだけ持つ。Firestore には判断の材料を置かない。
+  `CREATE TABLE IF NOT EXISTS cloud_devices (
+    fingerprint TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    trusted_at TEXT,
+    edited_at INTEGER NOT NULL,
+    dirty INTEGER NOT NULL DEFAULT 0
+  )`,
+  // 扱った投入依頼。同じ依頼を二度投入しないための記録でもあるので、消さない。
+  `CREATE TABLE IF NOT EXISTS cloud_dispatches (
+    request_id TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('running','done','failed')),
+    message TEXT,
+    handled_at INTEGER NOT NULL,
+    edited_at INTEGER NOT NULL,
+    dirty INTEGER NOT NULL DEFAULT 0
+  )`,
 ]
 
 // `backfill` runs once, right after the column is first added, so values

@@ -1,7 +1,7 @@
 import { dirname } from 'node:path'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
-import { dispatchTodo } from '../services/dispatchService'
+import { dispatchTodo, type DispatchResult } from '../services/dispatchService'
 import { BadRequestError } from '../services/errors'
 import { finishGrill, type GrillOptions, grillRootFor, startGrill } from '../services/grillService'
 import { attachSession, detachSession, openSession } from '../services/sessionService'
@@ -16,6 +16,29 @@ const MACOS_ONLY_MESSAGE = 'この機能は macOS でのみ利用できます'
 // external process) rather than just the database, so they carry different
 // concerns (dispatch rollback, session focus) worth keeping separate.
 
+/** 画面からも、スマホからの依頼(cloud/remoteDispatch.ts)からも同じ道を通す。 */
+export function dispatchWithDeps(deps: AppDependencies, id: number, body: unknown): Promise<DispatchResult> {
+  if (deps.platform !== 'darwin') {
+    throw new BadRequestError(MACOS_ONLY_MESSAGE)
+  }
+  const { prompt, workspacePath, model } = parseOrThrow(dispatchRequestSchema, body)
+  return dispatchTodo(deps.db, deps.rex, id, {
+    claudeBin: deps.claudeBin,
+    codexBin: deps.codexBin,
+    agentReadyTimeoutMs: deps.dispatchAgentReadyTimeoutMs,
+    pollIntervalMs: deps.dispatchPollIntervalMs,
+    sleep: deps.dispatchSleep,
+    promptBody: prompt,
+    workspacePath,
+    model,
+    allowedModels: deps.allowedModels,
+    claudeConfigDir: dirname(deps.claudeSkillsDir),
+    worktree: deps.worktreeDir === null ? undefined : { exec: deps.exec, root: deps.worktreeDir },
+    settleMs: deps.dispatchSettleMs,
+    deliveryConfirmTimeoutMs: deps.dispatchDeliveryConfirmTimeoutMs,
+  })
+}
+
 function dispatchTodoHandler(deps: AppDependencies) {
   return async (c: Context) => {
     return handle(c, async () => {
@@ -24,23 +47,7 @@ function dispatchTodoHandler(deps: AppDependencies) {
       }
       const { id } = parseOrThrow(idParamSchema, c.req.param())
       const rawBody = await c.req.text()
-      const body = rawBody.length > 0 ? JSON.parse(rawBody) : {}
-      const { prompt, workspacePath, model } = parseOrThrow(dispatchRequestSchema, body)
-      const result = await dispatchTodo(deps.db, deps.rex, id, {
-        claudeBin: deps.claudeBin,
-        codexBin: deps.codexBin,
-        agentReadyTimeoutMs: deps.dispatchAgentReadyTimeoutMs,
-        pollIntervalMs: deps.dispatchPollIntervalMs,
-        sleep: deps.dispatchSleep,
-        promptBody: prompt,
-        workspacePath,
-        model,
-        allowedModels: deps.allowedModels,
-        claudeConfigDir: dirname(deps.claudeSkillsDir),
-        worktree: deps.worktreeDir === null ? undefined : { exec: deps.exec, root: deps.worktreeDir },
-        settleMs: deps.dispatchSettleMs,
-        deliveryConfirmTimeoutMs: deps.dispatchDeliveryConfirmTimeoutMs,
-      })
+      const result = await dispatchWithDeps(deps, id, rawBody.length > 0 ? JSON.parse(rawBody) : {})
       // result includes promptDelivered: false when claude started fine but
       // we could not confirm it received the task prompt — the
       // frontend should surface that as a "please check the session" warning

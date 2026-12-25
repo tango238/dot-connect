@@ -2,6 +2,7 @@ import type { Database } from 'bun:sqlite'
 import { ZodError } from 'zod'
 import { logger } from '../logger'
 import type { RemoteRecord } from './firestoreRemote'
+import { REMOTE_KINDS } from './remoteDispatch'
 import {
   KINDS,
   MissingParentError,
@@ -161,7 +162,7 @@ export function applyRemote(db: Database, records: readonly RemoteRecord[]): num
     }
   })()
   for (const record of records) {
-    if (!isKind(record.kind)) logger.warn('知らない種類の同期レコードを飛ばしました', { syncId: record.syncId })
+    if (!isKind(record.kind) && !REMOTE_KINDS.includes(record.kind)) logger.warn('知らない種類の同期レコードを飛ばしました', { syncId: record.syncId })
   }
   return changed
 }
