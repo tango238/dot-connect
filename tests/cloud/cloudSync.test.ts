@@ -198,6 +198,40 @@ describe('両側で編集したとき', () => {
     expect(todoRepo.getById(db, todo.id)?.title).toBe('mac (later)')
   })
 
+  test('同じ時刻の編集は、クラウドに残った方にそろう', async () => {
+    const todo = todoRepo.create(db, { title: 'T' })
+    await sync.connect(connectionCode())
+    const pushed = cloud.only('todo')
+
+    // Mac が送った後に、スマホが同じ時刻で書いた → クラウドにあるスマホ側。
+    expect(editOnPhone(pushed, { title: 'phone' }, pushed.editedAt)).toBe(true)
+    await sync.syncNow()
+    expect(todoRepo.getById(db, todo.id)?.title).toBe('phone')
+    expect(sync.status().pending).toBe(0)
+
+    // スマホが先に書き、Mac の未送信の編集が同じ時刻 → Mac が送って上書きする。
+    // 次の同期は、手元の編集に clock + 1000 の時刻を付ける。
+    todoRepo.update(db, todo.id, { title: 'mac' })
+    expect(editOnPhone(cloud.only('todo'), { title: 'phone again' }, clock + 1000)).toBe(true)
+    await sync.syncNow()
+    expect(cloud.only('todo').data.title).toBe('mac')
+    expect(todoRepo.getById(db, todo.id)?.title).toBe('mac')
+    expect(sync.status()).toMatchObject({ pending: 0, error: null })
+  })
+
+  test('取り込み済みの内容をもう一度読んでも、変更として知らせない', async () => {
+    await sync.connect(connectionCode())
+    let applied = 0
+    sync.onApplied(() => applied++)
+    // extra は Mac で表せない項目。内容の指紋がクラウドと手元で一致しない。
+    newOnPhone('p1', 'todo', { ...NEW_TODO, extra: 'only on phone' })
+    await sync.syncNow()
+    cloud.put({ ...cloud.docs.get('p1')! })
+    await sync.syncNow()
+    expect(applied).toBe(1)
+    expect(sync.status().pending).toBe(0)
+  })
+
   test('読んだ直後に相手が更新して拒否されても、次の同期でそろう', async () => {
     const todo = todoRepo.create(db, { title: 'base' })
     await sync.connect(connectionCode())
