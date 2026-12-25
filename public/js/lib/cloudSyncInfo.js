@@ -9,6 +9,26 @@ function statusText(status) {
   return parts.join(' · ')
 }
 
+// 信頼した端末は Mac での確認なしに Rex へ投入できるので、承認の前に
+// 確認コードを見比べてもらう。
+function devicesHtml(devices, disabled) {
+  if (!devices || devices.length === 0) return ''
+  const rows = devices
+    .map((device) => {
+      const button = device.trusted
+        ? `<button type="button" class="btn btn-ghost" data-action="revoke-cloud-device" data-fingerprint="${escapeHtml(device.fingerprint)}" ${disabled}>信頼を取り消す</button>`
+        : `<button type="button" class="btn" data-action="trust-cloud-device" data-fingerprint="${escapeHtml(device.fingerprint)}" ${disabled}>信頼する</button>`
+      return `<div class="settings-row">
+      <div class="settings-label">${device.trusted ? '信頼済み' : '未承認'}</div>
+      <div class="settings-value">${escapeHtml(device.name)} · ${escapeHtml(device.code)}</div>
+      ${button}
+    </div>`
+    })
+    .join('')
+  return `${rows}
+    <p class="field-hint">信頼した端末は、この Mac での確認なしに TODO を Rex へ投入できます。確認コードがスマホの「設定」の表示と同じことを確かめてから信頼してください。</p>`
+}
+
 /**
  * @param {object|null} status GET /api/cloud-sync の結果(未取得なら null)
  * @param {boolean} busy
@@ -38,5 +58,6 @@ export function cloudSyncHtml(status, busy, error) {
       <button type="button" class="btn btn-ghost" data-action="disconnect-cloud-sync" ${disabled}>接続を外す</button>
     </div>
     <p class="field-hint settings-calendar-status ${status.error ? 'is-error' : ''}">${escapeHtml(statusText(status))}</p>
-    ${errorHtml}`
+    ${errorHtml}
+    ${devicesHtml(status.devices, disabled)}`
 }

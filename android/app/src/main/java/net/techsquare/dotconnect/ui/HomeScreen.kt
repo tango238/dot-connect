@@ -71,7 +71,9 @@ import net.techsquare.dotconnect.model.Draft
 import net.techsquare.dotconnect.model.Item
 import net.techsquare.dotconnect.model.Write
 import net.techsquare.dotconnect.model.addToTodayWrites
+import net.techsquare.dotconnect.model.deviceCode
 import net.techsquare.dotconnect.model.filterTodos
+import net.techsquare.dotconnect.model.isTrusted
 import net.techsquare.dotconnect.model.moved
 import net.techsquare.dotconnect.model.removeFromTodayWrite
 import net.techsquare.dotconnect.model.reorderWrites
@@ -88,6 +90,9 @@ interface HomeActions {
     fun related(todo: Item): Flow<List<Item>>
     fun saveReminder(settings: ReminderSettings)
     fun saveAppearance(appearance: Appearance)
+    /** この端末の鍵を作り、Rex へ投入できる端末として登録する。 */
+    fun registerDevice()
+    fun dispatch(todo: Item)
     fun signOut()
 }
 
@@ -107,6 +112,8 @@ fun HomeScreen(
     message: String?,
     reminder: ReminderSettings,
     appearance: Appearance,
+    /** Rex への投入用に登録済みなら、この端末の ID。 */
+    deviceId: String?,
     actions: HomeActions,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
@@ -173,7 +180,7 @@ fun HomeScreen(
                     Tab.Today -> today(data, actions) { editingId = it }
                     Tab.Todos -> todos(data, query, actions) { editingId = it }
                     Tab.Milestones -> milestones(data)
-                    Tab.Settings -> item { Settings(email, reminder, appearance, data.pending, actions) }
+                    Tab.Settings -> item { Settings(email, reminder, appearance, deviceId, isTrusted(data.devices, deviceId), data.pending, actions) }
                 }
             }
         }
@@ -181,7 +188,7 @@ fun HomeScreen(
 
     if (draft != null) AddSheet(draft, actions)
     // 開いている間に他の端末で消されたら閉じる。
-    data.todos.find { it.id == editingId }?.let { todo -> EditSheet(todo, data.milestones, actions) { editingId = null } }
+    data.todos.find { it.id == editingId }?.let { todo -> EditSheet(todo, data.milestones, isTrusted(data.devices, deviceId), actions) { editingId = null } }
 }
 
 private fun LazyListScope.today(data: Snapshot, actions: HomeActions, onOpen: (String) -> Unit) {
@@ -313,7 +320,9 @@ private fun Modifier.panel(): Modifier {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun Settings(email: String, reminder: ReminderSettings, appearance: Appearance, pending: Boolean, actions: HomeActions) {
+private fun Settings(
+    email: String, reminder: ReminderSettings, appearance: Appearance, deviceId: String?, trusted: Boolean, pending: Boolean, actions: HomeActions,
+) {
     var settings by remember { mutableStateOf(reminder) }
     var picking by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
@@ -335,6 +344,17 @@ private fun Settings(email: String, reminder: ReminderSettings, appearance: Appe
             Switch(settings.enabled, { save(settings.copy(enabled = it)) }, Modifier.semantics { contentDescription = "期限のお知らせ" })
         }
         if (settings.enabled) Btn({ picking = true }) { Text("時刻 %02d:%02d".format(settings.time.hour, settings.time.minute)) }
+        Section("Rex への投入")
+        if (deviceId == null) {
+            Meta("登録して Mac で承認すると、この端末から TODO を Rex へ投入できます。投入のたびの Mac での確認はありません。")
+            Btn({ actions.registerDevice() }) { Text("この端末を登録") }
+        } else {
+            Text("確認コード ${deviceCode(deviceId)}", fontFamily = FontFamily.Monospace)
+            Meta(
+                if (trusted) "Mac で承認済みです。TODO を開くと「Rex に投入」が使えます。"
+                else "Mac の設定の「スマホ同期」に、この確認コードの端末が出ます。同じコードであることを確かめて「信頼する」を押してください。",
+            )
+        }
         Section("アカウント")
         Text(email)
         Btn({ if (pending) leaving = true else actions.signOut() }) { Text("ログアウト") }

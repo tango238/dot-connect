@@ -15,6 +15,12 @@ export function createCloudSyncRoutes(deps: AppDependencies): Hono {
     })
   )
   app.post('/disconnect', (c) => handle(c, async () => ok(c, await deps.cloudSync.disconnect())))
+  // 信頼した端末は、この Mac での確認なしに Rex へ投入できる。
+  for (const [action, trusted] of [['trust', true], ['revoke', false]] as const) {
+    app.post(`/devices/:fingerprint/${action}`, (c) =>
+      handle(c, async () => ok(c, deps.cloudSync.setDeviceTrusted(c.req.param('fingerprint'), trusted)))
+    )
+  }
   app.post('/run', (c) => handle(c, async () => ok(c, await deps.cloudSync.syncNow())))
   return app
 }

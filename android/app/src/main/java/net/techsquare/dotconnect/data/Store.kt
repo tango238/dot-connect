@@ -27,6 +27,8 @@ data class Snapshot(
     val todos: List<Item>,
     val rows: List<Item>,
     val milestones: List<Item>,
+    /** Rex への投入用に登録された端末。 */
+    val devices: List<Item> = emptyList(),
     val offline: Boolean = false,
     val pending: Boolean = false,
 )
@@ -36,6 +38,7 @@ class Store(private val records: CollectionReference) {
 
     private val alive get() = records.whereEqualTo("deleted", false)
     private val milestones get() = alive.whereEqualTo("kind", "milestone")
+    private val devices get() = alive.whereEqualTo("kind", "device")
     private val openTodos get() = alive.whereEqualTo("kind", "todo").whereEqualTo("data.status", "open")
 
     // 完了は最近の分だけ。全件だと、履歴が増えるほど開くたびの読み取り(無料枠は
@@ -59,12 +62,12 @@ class Store(private val records: CollectionReference) {
     }
 
     fun watch(day: LocalDate): Flow<Snapshot> =
-        combine(listen(openTodos), listen(doneTodos()), listen(dayRows(day)), listen(milestones)) { open, done, rows, milestones ->
-            val parts = listOf(open, done, rows, milestones)
-            Snapshot(day, merge(open.items, done.items), rows.items, milestones.items, parts.any { it.offline }, parts.any { it.pending })
+        combine(listen(openTodos), listen(doneTodos()), listen(dayRows(day)), listen(milestones), listen(devices)) { open, done, rows, milestones, devices ->
+            val parts = listOf(open, done, rows, milestones, devices)
+            Snapshot(day, merge(open.items, done.items), rows.items, milestones.items, devices.items, parts.any { it.offline }, parts.any { it.pending })
         }
 
-    /** 作業ログと PR のリンク。 */
+    /** 作業ログ・PR のリンク・Rex への投入依頼。 */
     fun watchRelated(todoId: String): Flow<List<Item>> = callbackFlow {
         val registration = alive.whereEqualTo("data.todoId", todoId).addSnapshotListener { snapshot, error ->
             if (error != null) close(error) else trySend(snapshot?.documents.orEmpty().mapNotNull(::toItem))
@@ -86,7 +89,7 @@ class Store(private val records: CollectionReference) {
 
     private suspend fun load(day: LocalDate, source: Source): Snapshot {
         suspend fun get(query: Query) = query.get(source).await().documents.mapNotNull(::toItem)
-        return Snapshot(day, merge(get(openTodos), get(doneTodos())), get(dayRows(day)), emptyList(), source == Source.CACHE)
+        return Snapshot(day, merge(get(openTodos), get(doneTodos())), get(dayRows(day)), emptyList(), offline = source == Source.CACHE)
     }
 
     fun newId(): String = records.document().id

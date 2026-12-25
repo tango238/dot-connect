@@ -9,7 +9,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import net.techsquare.dotconnect.data.DeviceKey
 import java.io.File
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.PublicKey
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -98,6 +106,46 @@ class RecordsTest {
         assertEquals("1/3" to DueLevel.Normal, badge("2027-01-03"))
         assertEquals("12/20" to DueLevel.Normal, badge("2026-12-20", "done"))
         assertEquals(null, badge(null))
+    }
+
+    /** Mac と同じ見本(tests/cloud/remoteDispatch.test.ts も読む)。 */
+    @Test fun dispatchRequestMatchesSharedFixture() {
+        val fixture = JSONObject(File("../../tests/fixtures/dispatch-signature.json").readText())
+        val publicKey = Base64.getDecoder().decode(fixture.getString("publicKey"))
+        val deviceId = fixture.getString("deviceId")
+        val message = dispatchMessage(deviceId, fixture.getString("requestId"), fixture.getString("todoId"), fixture.getLong("requestedAt"))
+        assertEquals(fixture.getString("message"), message)
+        assertEquals(deviceId, fingerprint(publicKey))
+        assertEquals(fixture.getString("code"), deviceCode(deviceId))
+        fun verifies(key: PublicKey, text: String, signature: String) = Signature.getInstance("SHA256withECDSA").run {
+            initVerify(key)
+            update(text.toByteArray())
+            verify(Base64.getDecoder().decode(signature))
+        }
+        // Mac(node:crypto)の署名を、この端末と同じ方式で検証できる。
+        assertTrue(verifies(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKey)), message, fixture.getString("signature")))
+
+        val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val key = DeviceKey(pair.public.encoded, pair.private)
+        val device = deviceWrite(key.publicKey, "Pixel", now)
+        assertEquals("device-${fingerprint(key.publicKey)}", device.id)
+        assertEquals(false, device.data["trusted"])
+        val request = dispatchWrite("dispatch-abc12345", "t1", fingerprint(key.publicKey), now, key::sign)
+        assertEquals(listOf("dispatch", "requested", now), listOf(request.kind, request.data["state"], request.data["requestedAt"]))
+        assertTrue(verifies(pair.public, dispatchMessage(fingerprint(key.publicKey), "dispatch-abc12345", "t1", now), request.data["signature"] as String))
+    }
+
+    @Test fun dispatchStatusFollowsLatestRequest() {
+        fun request(at: Long, state: String, message: String? = null) =
+            Item("d$at", "dispatch", 1, mapOf("state" to state, "message" to message, "requestedAt" to at))
+        assertEquals(null, dispatchStatus(listOf(todo("a")), now))
+        assertEquals(true, dispatchStatus(listOf(request(now - 1000, "requested")), now)!!.waiting)
+        assertEquals(true, dispatchStatus(listOf(request(now - DISPATCH_TTL_MS - 1, "requested")), now)!!.failed)
+        val latest = dispatchStatus(listOf(request(now - 5000, "failed", "x"), request(now - 1000, "done")), now)!!
+        assertEquals(DispatchStatus("Rex に投入しました"), latest)
+        assertEquals("投入できませんでした: x", dispatchStatus(listOf(request(now, "failed", "x")), now)!!.text)
+        val device = Item("device-abc", "device", 1, mapOf("trusted" to true))
+        assertEquals(listOf(true, false, false), listOf(isTrusted(listOf(device), "abc"), isTrusted(listOf(device), "other"), isTrusted(listOf(device), null)))
     }
 
     @Test fun shareBecomesDraft() {

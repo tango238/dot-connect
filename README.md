@@ -743,6 +743,10 @@ rex/claude の呼び出しはすべて `ExecFn` (または `RexClient`/`ClaudeRu
 テストでは実バイナリを一切実行しない。開発中に `rex` の状態を変更する操作(workspace/pane
 の作成・close・run等)を直接実行することは避けること。
 
+スマホ同期の設定で「信頼する」にした Android 端末は、この Mac での確認なしに TODO を
+Rex へ投入できる([docs/android.md](docs/android.md#rex-への投入))。信頼するのは自分の端末だけにし、
+失くしたら取り消すこと。
+
 ## ライセンス
 
 [MIT License](LICENSE)

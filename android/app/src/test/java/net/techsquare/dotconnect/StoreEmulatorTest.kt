@@ -102,6 +102,14 @@ class StoreEmulatorTest {
         run { store.write(listOf(log)).await() }
         assertEquals("ログ", run { store.watchRelated("t1").first { it.size == 2 } }.first { it.kind == "comment" }.string("body"))
 
+        // 端末の登録と投入依頼もルールを通り、TODO に関係するレコードとして読める。
+        val pair = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+        val key = net.techsquare.dotconnect.data.DeviceKey(pair.public.encoded, pair.private)
+        val request = dispatchWrite("dispatch-${store.newId()}", "t1", fingerprint(key.publicKey), now, key::sign)
+        run { store.write(listOf(deviceWrite(key.publicKey, "Pixel", now), request)).await() }
+        assertEquals(true, dispatchStatus(run { store.watchRelated("t1").first { it.size == 3 } }, now)!!.waiting)
+        assertEquals(false, isTrusted(run { store.watch(day).first { it.devices.isNotEmpty() } }.devices, fingerprint(key.publicKey)))
+
         // 他の端末より古い編集はルールが断る。
         val stale = assertThrows(FirebaseFirestoreException::class.java) { run { store.write(listOf(todo.copy(editedAt = now - 1000))).await() } }
         assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, stale.code)

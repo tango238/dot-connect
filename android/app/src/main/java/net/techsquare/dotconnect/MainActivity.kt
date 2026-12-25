@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import net.techsquare.dotconnect.data.DeviceKey
 import net.techsquare.dotconnect.data.Snapshot
 import net.techsquare.dotconnect.data.Store
 import net.techsquare.dotconnect.model.Draft
@@ -50,7 +51,10 @@ import net.techsquare.dotconnect.model.Item
 import net.techsquare.dotconnect.model.Write
 import net.techsquare.dotconnect.model.addToTodayWrites
 import net.techsquare.dotconnect.model.buildWrite
+import net.techsquare.dotconnect.model.deviceWrite
+import net.techsquare.dotconnect.model.dispatchWrite
 import net.techsquare.dotconnect.model.draftFromShare
+import net.techsquare.dotconnect.model.fingerprint
 import net.techsquare.dotconnect.model.newTodoData
 import net.techsquare.dotconnect.notify.Reminder
 import net.techsquare.dotconnect.ui.Appearance
@@ -60,6 +64,7 @@ import net.techsquare.dotconnect.ui.HomeScreen
 import net.techsquare.dotconnect.ui.MessageScreen
 import net.techsquare.dotconnect.ui.isDark
 import net.techsquare.dotconnect.widget.TodayWidget
+import java.security.GeneralSecurityException
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
@@ -143,6 +148,7 @@ private fun SignedIn(
     var snapshot by remember(user.uid) { mutableStateOf<Snapshot?>(null) }
     var failure by remember(user.uid) { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var deviceKey by remember(user.uid) { mutableStateOf(DeviceKey.load()) }
 
     // 開いたまま日付が変わっていたら、戻ってきたときに新しい日へ切り替える。
     LifecycleResumeEffect(Unit) {
@@ -190,6 +196,7 @@ private fun SignedIn(
         message = message,
         reminder = Reminder.settings(context),
         appearance = appearance,
+        deviceId = deviceKey?.let { fingerprint(it.publicKey) },
         actions = object : HomeActions {
             override fun write(writes: List<Write>) = write(writes)
             override fun add(title: String, description: String, today: Boolean) {
@@ -206,6 +213,20 @@ private fun SignedIn(
                 if (Build.VERSION.SDK_INT >= 33 && settings.enabled) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             override fun saveAppearance(appearance: Appearance) = onAppearance(appearance)
+            override fun registerDevice() {
+                try {
+                    val key = deviceKey ?: DeviceKey.create()
+                    deviceKey = key
+                    write(listOf(deviceWrite(key.publicKey, Build.MODEL, System.currentTimeMillis())))
+                } catch (e: GeneralSecurityException) {
+                    message = "この端末では鍵を作れませんでした: ${e.message}"
+                }
+            }
+            override fun dispatch(todo: Item) {
+                val key = deviceKey ?: return
+                val request = dispatchWrite("dispatch-${store.newId()}", todo.id, fingerprint(key.publicKey), System.currentTimeMillis(), key::sign)
+                write(listOf(request))
+            }
             override fun signOut() = onSignOut()
         },
     )
@@ -242,6 +263,8 @@ private suspend fun signIn(context: Context, auth: FirebaseAuth): String? {
 
 private suspend fun signOut(context: Context, auth: FirebaseAuth) {
     auth.signOut()
+    // 次にログインした人が、前の人の承認で投入できないようにする。
+    DeviceKey.delete()
     // 端末に残った控えも消す。失敗してもログアウトは済んでいるので続ける。
     val firestore = FirebaseFirestore.getInstance()
     try {

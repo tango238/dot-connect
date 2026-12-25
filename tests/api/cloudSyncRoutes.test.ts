@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { generateKeyPairSync } from 'node:crypto'
 import { createCloudSync } from '../../src/cloud/cloudSync'
+import { fingerprintOf } from '../../src/cloud/remoteDispatch'
 import { createDatabase } from '../../src/db/database'
 import { FakeCloud, connectionCode } from '../cloud/fakeCloud'
 import { createTestApp, readJson } from './testApp'
@@ -37,6 +39,21 @@ describe('/api/cloud-sync', () => {
   test('API トークンからは使えない', async () => {
     const { app } = createTestApp({ apiToken: 'token' })
     const res = await app.request('/api/cloud-sync', { headers: { authorization: 'Bearer token' } })
+    expect(res.status).toBe(403)
+  })
+
+  test('端末の信頼と取り消し。知らない端末は 404', async () => {
+    const { app, cloud } = setup()
+    await app.request(...post('/api/cloud-sync/connect', { code: connectionCode() }))
+    const publicKey = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'der', type: 'spki' }).toString('base64')
+    const fingerprint = fingerprintOf(publicKey)
+    cloud.put({ syncId: `device-${fingerprint}`, kind: 'device', deleted: false, editedAt: Date.now(), data: { name: 'Pixel', publicKey, createdAt: '', trusted: false } })
+    expect((await readJson(await app.request(...post('/api/cloud-sync/run')))).data.devices).toMatchObject([{ fingerprint, name: 'Pixel', trusted: false }])
+    expect((await readJson(await app.request(...post(`/api/cloud-sync/devices/${fingerprint}/trust`)))).data.devices[0].trusted).toBe(true)
+    expect((await readJson(await app.request(...post(`/api/cloud-sync/devices/${fingerprint}/revoke`)))).data.devices[0].trusted).toBe(false)
+    expect((await app.request(...post(`/api/cloud-sync/devices/${'0'.repeat(64)}/trust`))).status).toBe(404)
+    const withToken = createTestApp({ apiToken: 'token' })
+    const res = await withToken.app.request(`/api/cloud-sync/devices/${fingerprint}/trust`, { method: 'POST', headers: { authorization: 'Bearer token' } })
     expect(res.status).toBe(403)
   })
 

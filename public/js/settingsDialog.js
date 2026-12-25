@@ -559,6 +559,14 @@ function handleDialogClick(ev) {
     connectCloudSync()
   } else if (action === 'run-cloud-sync') {
     void runCloudSync(api.runCloudSync, '同期しました')
+  } else if (action === 'trust-cloud-device') {
+    const { fingerprint } = btn.dataset
+    twoStepConfirm(btn, () => void runCloudSync(() => api.setCloudDeviceTrusted(fingerprint, true), '端末を信頼しました'), {
+      armedText: '確認コードは同じ？',
+      restoreText: '信頼する',
+    })
+  } else if (action === 'revoke-cloud-device') {
+    void runCloudSync(() => api.setCloudDeviceTrusted(btn.dataset.fingerprint, false), '端末の信頼を取り消しました')
   } else if (action === 'disconnect-cloud-sync') {
     twoStepConfirm(btn, () => void runCloudSync(api.disconnectCloudSync, 'スマホ同期の接続を外しました'), {
       armedText: '外す？',

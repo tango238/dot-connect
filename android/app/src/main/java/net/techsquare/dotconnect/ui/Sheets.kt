@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -41,6 +42,7 @@ import net.techsquare.dotconnect.model.Draft
 import net.techsquare.dotconnect.model.Item
 import net.techsquare.dotconnect.model.TITLE_MAX_LENGTH
 import net.techsquare.dotconnect.model.buildWrite
+import net.techsquare.dotconnect.model.dispatchStatus
 import net.techsquare.dotconnect.model.toggleDone
 import java.time.Instant
 import java.time.LocalDate
@@ -97,7 +99,7 @@ fun AddSheet(draft: Draft, actions: HomeActions) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditSheet(todo: Item, milestones: List<Item>, actions: HomeActions, onClose: () -> Unit) {
+fun EditSheet(todo: Item, milestones: List<Item>, canDispatch: Boolean, actions: HomeActions, onClose: () -> Unit) {
     // 入力中に他の端末の変更が届いても、打った内容は変えない(キーは id だけ)。
     var title by rememberSaveable(todo.id) { mutableStateOf(todo.title) }
     var description by rememberSaveable(todo.id) { mutableStateOf(todo.description) }
@@ -106,6 +108,7 @@ fun EditSheet(todo: Item, milestones: List<Item>, actions: HomeActions, onClose:
     var urgency by rememberSaveable(todo.id) { mutableStateOf(todo.urgency) }
     var importance by rememberSaveable(todo.id) { mutableStateOf(todo.importance) }
     var picking by remember { mutableStateOf(false) }
+    var confirmingDispatch by remember { mutableStateOf(false) }
     val related by remember(todo.id) { actions.related(todo) }.collectAsState(emptyList())
 
     Sheet(onClose) {
@@ -140,7 +143,27 @@ fun EditSheet(todo: Item, milestones: List<Item>, actions: HomeActions, onClose:
                 accent = true, enabled = title.isNotBlank(),
             ) { Text("保存") }
         }
+        val dispatch = dispatchStatus(related, System.currentTimeMillis())
+        if (canDispatch && !todo.done) {
+            Btn({ confirmingDispatch = true }, enabled = dispatch?.waiting != true) { Text("▶ Rex に投入") }
+        }
+        if (dispatch != null) Meta(dispatch.text, warning = dispatch.failed)
         Related(related)
+    }
+
+    if (confirmingDispatch) {
+        AlertDialog(
+            { confirmingDispatch = false },
+            confirmButton = {
+                TextButton({
+                    actions.dispatch(todo)
+                    confirmingDispatch = false
+                }) { Text("投入する") }
+            },
+            dismissButton = { TextButton({ confirmingDispatch = false }) { Text("やめる") } },
+            // 保存していない編集は含まれない(Mac が持っている内容で投入する)。
+            text = { Text("「${todo.title}」を Mac の Rex に投入します。Mac に保存されている作業ディレクトリとモデルで、すぐに始まります。") },
+        )
     }
 
     if (picking) {

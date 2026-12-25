@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite'
 import { logger } from '../logger'
-import { ConflictError } from '../services/errors'
+import { BadRequestError, ConflictError, NotFoundError } from '../services/errors'
 import {
   loadConnection,
   loadCursor,
@@ -12,6 +12,18 @@ import {
 } from './connection'
 import { CloudAuthError, createFirestoreRemote, type CloudRemote } from './firestoreRemote'
 import { applyRemote, countPending, listPending, markPushed, scanLocalChanges } from './ledger'
+import {
+  countRemotePending,
+  failInterrupted,
+  finishDispatch,
+  listDevices,
+  listRemotePending,
+  markRemotePushed,
+  receiveRemote,
+  setDeviceTrusted,
+  type Device,
+  type DispatchJob,
+} from './remoteDispatch'
 
 // SQLite と Firestore の双方向同期。接続コードを登録するまで何もしない。
 //
@@ -33,7 +45,12 @@ export interface CloudSyncStatus {
   readonly lastSyncedAt: string | null
   readonly error: string | null
   readonly pending: number
+  /** Rex への投入を依頼できるよう登録された端末(未承認を含む)。 */
+  readonly devices: readonly Device[]
 }
+
+/** TODO を Rex に投入する。結果に添える注意があれば返す。 */
+export type DispatchHandler = (todoId: number) => Promise<string | null>
 
 export interface CloudSync {
   status(): CloudSyncStatus
@@ -44,6 +61,10 @@ export interface CloudSync {
   syncNow(): Promise<CloudSyncStatus>
   /** 手元に書き込みがあったことを知らせる(少し待ってまとめて送る)。 */
   notifyLocalChange(): void
+  /** @throws NotFoundError */
+  setDeviceTrusted(fingerprint: string, trusted: boolean): CloudSyncStatus
+  /** 信頼した端末からの投入依頼を実行する処理。未設定なら依頼は失敗になる。 */
+  onDispatchRequest(handler: DispatchHandler): void
   /** クラウドの変更を手元に反映したときに呼ばれる。 */
   onApplied(listener: () => void): void
   start(): void
@@ -72,6 +93,8 @@ export function createCloudSync(db: Database, options: CloudSyncOptions = {}): C
   let lastSyncedAt: string | null = null
   let error: string | null = null
   const listeners = new Set<() => void>()
+  let dispatchHandler: DispatchHandler | null = null
+  failInterrupted(db, now())
 
   function openSession(connection: CloudConnection): { connection: CloudConnection; remote: CloudRemote } {
     const remote = createRemote(connection, (refreshToken) => {
@@ -95,7 +118,8 @@ export function createCloudSync(db: Database, options: CloudSyncOptions = {}): C
       syncing: inFlight !== null,
       lastSyncedAt,
       error,
-      pending: session === null ? 0 : countPending(db),
+      pending: session === null ? 0 : countPending(db) + countRemotePending(db),
+      devices: session === null ? [] : listDevices(db),
     }
   }
 
@@ -110,14 +134,18 @@ export function createCloudSync(db: Database, options: CloudSyncOptions = {}): C
       // 読んでいる間の手元の編集にも時刻を付けてから、新しさを比べる。
       scanLocalChanges(db, now())
       const applied = applyRemote(db, pulled.records)
+      // 依頼された TODO 自体が同じ回に届くことがあるので、取り込んだ後に見る。
+      const jobs = receiveRemote(db, pulled.records, now())
       saveCursor(db, pulled.cursor)
+      for (const job of jobs) void runDispatch(job)
       if (applied > 0) for (const listener of listeners) listener()
 
-      const pending = listPending(db)
+      const pending = [...listPending(db), ...listRemotePending(db)]
       if (pending.length > 0) {
         const accepted = await current.remote.push(pending)
         if (session !== current) return
         markPushed(db, pending, accepted)
+        markRemotePushed(db, pending, accepted)
         const rejected = pending.length - accepted.size
         if (rejected > 0) {
           // 読んだ直後に相手が更新したなら、次の回で取り込まれて解消する。
@@ -135,6 +163,32 @@ export function createCloudSync(db: Database, options: CloudSyncOptions = {}): C
       error = message
       if (err instanceof CloudAuthError) needsReconnect = true
     }
+  }
+
+  // 同期の周期とは別に走らせる(エージェントの起動待ちで数十秒かかる)。
+  async function runDispatch(job: DispatchJob): Promise<void> {
+    let state: 'done' | 'failed' = 'done'
+    let message: string | null
+    try {
+      if (dispatchHandler === null) throw new BadRequestError('この Mac では投入を受け付けていません')
+      message = await dispatchHandler(job.todoId)
+      logger.info('スマホからの依頼で Rex に投入しました', { todoId: job.todoId })
+    } catch (err) {
+      state = 'failed'
+      // 利用者向けに書かれた失敗だけをそのまま返す。それ以外はログに残す。
+      const known = err instanceof BadRequestError || err instanceof ConflictError || err instanceof NotFoundError
+      message = known ? err.message : '投入に失敗しました。Mac のログを確認してください'
+      logger.warn('スマホからの依頼の投入に失敗しました', { todoId: job.todoId, message: err instanceof Error ? err.message : String(err) })
+    }
+    finishDispatch(db, job.requestId, state, message, now())
+    for (const listener of listeners) listener()
+    notifyLocalChange()
+  }
+
+  function notifyLocalChange(): void {
+    // 同期中なら、終わった後の予約を早める。
+    if (inFlight !== null) void inFlight.then(() => schedule(options.localChangeDelayMs ?? LOCAL_CHANGE_DELAY_MS))
+    else schedule(options.localChangeDelayMs ?? LOCAL_CHANGE_DELAY_MS)
   }
 
   function sync(): Promise<void> {
@@ -201,10 +255,15 @@ export function createCloudSync(db: Database, options: CloudSyncOptions = {}): C
       await sync()
       return status()
     },
-    notifyLocalChange() {
-      // 同期中なら、終わった後の予約を早める。
-      if (inFlight !== null) void inFlight.then(() => schedule(options.localChangeDelayMs ?? LOCAL_CHANGE_DELAY_MS))
-      else schedule(options.localChangeDelayMs ?? LOCAL_CHANGE_DELAY_MS)
+    notifyLocalChange,
+    setDeviceTrusted(fingerprint, trusted) {
+      setDeviceTrusted(db, fingerprint, trusted, now())
+      logger.info(trusted ? '端末を信頼しました' : '端末の信頼を取り消しました', { fingerprint })
+      notifyLocalChange()
+      return status()
+    },
+    onDispatchRequest(handler) {
+      dispatchHandler = handler
     },
     onApplied(listener) {
       listeners.add(listener)

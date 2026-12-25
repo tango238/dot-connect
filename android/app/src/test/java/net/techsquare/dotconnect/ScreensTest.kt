@@ -18,6 +18,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.flowOf
@@ -46,6 +47,10 @@ import java.time.LocalTime
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], application = android.app.Application::class, qualifiers = "w393dp-h851dp-xxhdpi")
 class ScreensTest {
+    private companion object {
+        const val FINGERPRINT = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+
     @get:Rule val compose = createComposeRule()
 
     private val day = LocalDate.of(2026, 12, 23)
@@ -57,7 +62,7 @@ class ScreensTest {
     private fun todo(id: String, title: String, vararg changes: Pair<String, Any?>) =
         Item(id, "todo", 1, newTodoData(title, "", 0) + changes)
 
-    private val snapshot = Snapshot(
+    private var snapshot = Snapshot(
         day,
         todos = listOf(
             todo("a", "検索APIにページネーション情報を含める", "dueDate" to "$day", "milestoneId" to "m", "urgency" to 5L),
@@ -70,20 +75,25 @@ class ScreensTest {
     )
 
     private var appearance by mutableStateOf(Appearance.Light)
+    private var deviceId by mutableStateOf<String?>(null)
+    private var related = listOf(Item("l", "comment", 1, mapOf("body" to "ログ1", "createdAt" to "2026-12-22 01:00:00")))
+    private val dispatched = mutableListOf<String>()
 
     private fun show(draft: Draft? = null) = compose.setContent {
         DotConnectTheme(appearance) {
-            HomeScreen(snapshot, "me@example.com", draft, null, ReminderSettings(true, LocalTime.of(8, 0)), appearance, object : HomeActions {
+            HomeScreen(snapshot, "me@example.com", draft, null, ReminderSettings(true, LocalTime.of(8, 0)), appearance, deviceId, object : HomeActions {
                 override fun write(writes: List<Write>) { this@ScreensTest.writes += writes }
                 override fun add(title: String, description: String, today: Boolean) { added += Triple(title, description, today) }
                 override fun openDraft(draft: Draft?) { this@ScreensTest.draft = draft }
                 override fun messageShown() {}
-                override fun related(todo: Item) = flowOf(listOf(Item("l", "comment", 1, mapOf("body" to "ログ1", "createdAt" to "2026-12-22 01:00:00"))))
+                override fun related(todo: Item) = flowOf(related)
                 override fun saveReminder(settings: ReminderSettings) = Reminder.save(context, settings)
                 override fun saveAppearance(appearance: Appearance) {
                     Appearance.save(context, appearance)
                     this@ScreensTest.appearance = appearance
                 }
+                override fun registerDevice() { deviceId = FINGERPRINT }
+                override fun dispatch(todo: Item) { dispatched += todo.id }
                 override fun signOut() {}
             })
         }
@@ -149,6 +159,32 @@ class ScreensTest {
         assertEquals(Appearance.Dark, Appearance.load(context))
         compose.onNodeWithText("検索APIにページネーション情報を含める").performClick()
         screenshot("dark-edit", "保存")
+    }
+
+    @Test fun registeredButUntrustedDeviceCannotDispatch() {
+        show()
+        compose.onNodeWithText("設定").performClick()
+        compose.onNodeWithText("この端末を登録").performClick()
+        compose.onNodeWithText("確認コード 0123-4567-89AB-CDEF").assertExists()
+        compose.onNodeWithText("信頼する", substring = true).assertExists()
+        screenshot("device")
+        compose.onAllNodesWithText("今日").onLast().performClick()
+        compose.onNodeWithText("検索APIにページネーション情報を含める").performClick()
+        compose.onNodeWithText("▶ Rex に投入").assertDoesNotExist()
+    }
+
+    @Test fun trustedDeviceDispatchesAfterConfirming() {
+        deviceId = FINGERPRINT
+        snapshot = snapshot.copy(devices = listOf(Item("device-$FINGERPRINT", "device", 1, mapOf("trusted" to true))))
+        related = related + Item("d", "dispatch", 1, mapOf("state" to "failed", "message" to "workspacePath を設定してください", "requestedAt" to 1L))
+        show()
+        compose.onNodeWithText("検索APIにページネーション情報を含める").performClick()
+        compose.onNodeWithText("投入できませんでした: workspacePath を設定してください").assertExists()
+        compose.onNodeWithText("▶ Rex に投入").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), dispatched)
+        screenshot("dispatch", "投入する")
+        compose.onNodeWithText("投入する").performClick()
+        assertEquals(listOf("a"), dispatched)
     }
 
     @Test fun reminderCanBeTurnedOff() {
