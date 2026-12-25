@@ -65,7 +65,7 @@ fun dispatchStatus(related: List<Item>, now: Long): DispatchStatus? {
             if (now - requestedAt(latest) > DISPATCH_TTL_MS) {
                 DispatchStatus("Mac から応答がありませんでした。Mac でアプリが動いているか確認してください", failed = true)
             } else {
-                DispatchStatus("投入を依頼しました。Mac の応答を待っています(15秒ほどかかります)", waiting = true)
+                DispatchStatus("投入を依頼しました。Mac の応答を待っています(5秒ほどかかります)", waiting = true)
             }
     }
 }
