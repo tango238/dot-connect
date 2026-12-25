@@ -106,8 +106,12 @@ export function scanLocalChanges(db: Database, now: number): void {
 
 function applyOne(db: Database, ids: IdMap, kind: Kind, record: RemoteRecord): boolean {
   const row = rowBySyncId(db, record.syncId)
-  // 同時刻なら手元を残す(自分が送ったものが戻ってきた場合を含む)。
-  if (row !== null && row.edited_at >= record.editedAt) return false
+  if (row !== null && row.edited_at > record.editedAt) return false
+  // 同時刻の編集は、どの端末でも同じ結果になるよう「クラウドにある方」で決める。
+  // 未送信なら、この後こちらが送ってクラウドを上書きする(ルールは同時刻を通す)
+  // ので手元を残す。送信済みなのにクラウドの内容が違うなら、相手が後から同時刻で
+  // 書いたということなので、クラウド側を採用する。
+  if (row !== null && row.edited_at === record.editedAt && row.dirty === 1) return false
   if (record.deleted) {
     if (row === null) return false
     if (row.deleted === 0) deleteRecord(db, kind, row.local_id)
@@ -126,8 +130,10 @@ function applyOne(db: Database, ids: IdMap, kind: Kind, record: RemoteRecord): b
   // 先に対応を登録してから読み直す。指紋は「手元に実際に入った内容」で取る:
   // 受け取った data から取ると、手元で表せない差がある限り送り返し続ける。
   upsert(db, { ...base, local_id: localId, hash: '' })
-  upsert(db, { ...base, local_id: localId, hash: hashData(readRecords(db, kind, ids, localId)[0]!.data) })
-  return true
+  const hash = hashData(readRecords(db, kind, ids, localId)[0]!.data)
+  upsert(db, { ...base, local_id: localId, hash })
+  // 重ねて読んだ同じ内容(手元で表せない差があるレコード)を、変更に数えない。
+  return row === null || row.deleted === 1 || row.hash !== hash
 }
 
 // そのレコード自体の問題(形が不正・参照先が無い・一意制約)。ここで止めると、
